@@ -1,0 +1,17 @@
+# Supabase Project Configuration for Tazkeer
+# All Edge Functions enforce strict JWT / Role / Cron authentication internally via auth.getUser() & CRON_SECRET.
+
+[functions.dispatch-reminders]
+verify_jwt = false
+
+[functions.send-test-notification]
+verify_jwt = false
+
+[functions.snooze-reminder]
+verify_jwt = false
+
+[functions.admin-data]
+verify_jwt = false
+
+[functions.admin-actions]
+verify_jwt = false
