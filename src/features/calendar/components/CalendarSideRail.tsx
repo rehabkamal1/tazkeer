@@ -21,6 +21,8 @@ interface CalendarSideRailProps {
   allLectures: LectureWithSubject[];
   nextLecture: LectureWithSubject | null;
   timezone: string;
+  selectedSubjectId?: string;
+  onSelectSubject?: (subjectId: string) => void;
   onSelectDate: (dateStr: string) => void;
   onSelectLecture: (lecture: LectureWithSubject) => void;
   onSnoozeLecture: (lecture: LectureWithSubject) => void;
@@ -34,6 +36,8 @@ export function CalendarSideRail({
   allLectures,
   nextLecture,
   timezone,
+  selectedSubjectId = 'all',
+  onSelectSubject,
   onSelectDate,
   onSelectLecture,
   onSnoozeLecture,
@@ -43,6 +47,11 @@ export function CalendarSideRail({
   const miniDates = useMemo(() => getMonthGridDates(anchorDateStr), [anchorDateStr]);
   const activeMonthPrefix = anchorDateStr.slice(0, 7);
 
+  const activeSubjects = useMemo(
+    () => subjects.filter((s) => s.is_active !== false),
+    [subjects],
+  );
+
   const subjectStats = useMemo(() => {
     const counts = new Map<string, number>();
     for (const lec of allLectures) {
@@ -51,7 +60,7 @@ export function CalendarSideRail({
       }
     }
     const maxCount = Math.max(1, ...Array.from(counts.values()));
-    return subjects.slice(0, 5).map((sub) => {
+    return activeSubjects.slice(0, 8).map((sub) => {
       const count = counts.get(sub.id) ?? 0;
       return {
         ...sub,
@@ -59,7 +68,7 @@ export function CalendarSideRail({
         percent: Math.max(12, Math.round((count / maxCount) * 100)),
       };
     });
-  }, [subjects, allLectures]);
+  }, [activeSubjects, allLectures]);
 
   return (
     <aside className="space-y-4">
@@ -137,13 +146,25 @@ export function CalendarSideRail({
         </div>
       </Card>
 
-      {/* Subject Categories Progress Bars */}
+      {/* Subject Categories Color Legend & Quick Filter */}
       <Card padding="sm" className="space-y-3">
         <div className="flex items-center justify-between px-1">
-          <h3 className="text-sm font-extrabold text-dark dark:text-white">المواد</h3>
-          <span className="text-[11px] font-semibold text-dark/50 dark:text-white/50">
-            {subjects.length} مادة
-          </span>
+          <h3 className="text-sm font-extrabold text-dark dark:text-white">
+            دليل ألوان المواد
+          </h3>
+          {selectedSubjectId !== 'all' && onSelectSubject ? (
+            <button
+              type="button"
+              onClick={() => onSelectSubject('all')}
+              className="text-[11px] font-bold text-primary hover:underline dark:text-lavender"
+            >
+              عرض الكل
+            </button>
+          ) : (
+            <span className="text-[11px] font-semibold text-dark/50 dark:text-white/50">
+              {activeSubjects.length} مادة
+            </span>
+          )}
         </div>
 
         {subjectStats.length === 0 ? (
@@ -151,32 +172,47 @@ export function CalendarSideRail({
             أضف موادك الدراسية لتمييز المحاضرات بألوان واضحة.
           </p>
         ) : (
-          <div className="space-y-2.5 px-1">
-            {subjectStats.map((sub) => (
-              <div key={sub.id} className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="flex min-w-0 items-center gap-2 font-bold text-dark/85 dark:text-white/85">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: sub.color }}
+          <div className="space-y-1.5">
+            {subjectStats.map((sub) => {
+              const isSelected = selectedSubjectId === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() =>
+                    onSelectSubject?.(isSelected ? 'all' : sub.id)
+                  }
+                  className={cn(
+                    'w-full space-y-1 rounded-xl px-2 py-1.5 text-right transition-colors',
+                    isSelected
+                      ? 'bg-primary-50 ring-1 ring-primary/35 dark:bg-primary/20 dark:ring-lavender/40'
+                      : 'hover:bg-background/80 dark:hover:bg-white/[0.04]',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="flex min-w-0 items-center gap-2 font-bold text-dark/85 dark:text-white/85">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: sub.color }}
+                      />
+                      <span className="truncate">{sub.name}</span>
+                    </span>
+                    <span className="shrink-0 text-[11px] font-semibold text-dark/50 dark:text-white/50">
+                      {sub.count}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-dark/5 dark:bg-white/[0.08]">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${sub.percent}%`,
+                        backgroundColor: sub.color,
+                      }}
                     />
-                    <span className="truncate">{sub.name}</span>
-                  </span>
-                  <span className="shrink-0 text-[11px] font-semibold text-dark/50 dark:text-white/50">
-                    {sub.count}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-dark/5 dark:bg-white/[0.08]">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${sub.percent}%`,
-                      backgroundColor: sub.color,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </Card>

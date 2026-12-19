@@ -13,18 +13,30 @@ export type RecurrenceFrequency =
   | 'daily'
   | 'weekly'
   | 'biweekly'
-  | 'custom_weekdays';
+  | 'custom_weekdays'
+  | 'monthly';
+
+export type RecurrenceEndType = 'never' | 'until_date' | 'after_count';
+
+export type WeekdayTimeSlot = {
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+};
 
 /**
  * Documented JSON structure stored in `public.lectures.recurrence_rule`.
+ * Supports v1 (legacy) and v2 (per-weekday times, endType: never/until_date/after_count, monthly).
  */
 export type RecurrenceRule = {
   frequency: Exclude<RecurrenceFrequency, 'none'>;
   interval: number;
   weekdays?: number[]; // 0 = Sunday .. 6 = Saturday
+  weekdaySlots?: Record<string, WeekdayTimeSlot>; // keyed by weekday number string "0".."6"
+  endType?: RecurrenceEndType;
   until: string; // YYYY-MM-DD inclusive end date in user's timezone
+  count?: number; // when endType === 'after_count'
   timezone: string; // IANA timezone, e.g. 'Africa/Cairo'
-  version: 1;
+  version: 1 | 2;
 };
 
 /**
@@ -127,7 +139,11 @@ export type Subject = {
   user_id: string;
   name: string;
   color: string;
+  description?: string | null;
+  instructor?: string | null;
+  is_active?: boolean;
   created_at: string;
+  updated_at?: string;
 };
 
 export type SubjectInsert = {
@@ -135,12 +151,19 @@ export type SubjectInsert = {
   user_id: string;
   name: string;
   color?: string;
+  description?: string | null;
+  instructor?: string | null;
+  is_active?: boolean;
   created_at?: string;
 };
 
 export type SubjectUpdate = {
   name?: string;
   color?: string;
+  description?: string | null;
+  instructor?: string | null;
+  is_active?: boolean;
+  updated_at?: string;
 };
 
 export type Lecture = {
@@ -157,13 +180,14 @@ export type Lecture = {
   status: LectureStatus;
   recurrence_rule: RecurrenceRule | null;
   recurrence_group_id: string | null;
+  is_recurrence_exception?: boolean;
   reminder_overrides: LectureReminderOverrides | null;
   created_at: string;
   updated_at: string;
 };
 
 export type LectureWithSubject = Lecture & {
-  subject: Pick<Subject, 'id' | 'name' | 'color'> | null;
+  subject: Pick<Subject, 'id' | 'name' | 'color' | 'instructor' | 'is_active'> | null;
 };
 
 export type LectureInsert = {
@@ -180,6 +204,7 @@ export type LectureInsert = {
   status?: LectureStatus;
   recurrence_rule?: RecurrenceRule | null;
   recurrence_group_id?: string | null;
+  is_recurrence_exception?: boolean;
   reminder_overrides?: LectureReminderOverrides | null;
   created_at?: string;
   updated_at?: string;
@@ -197,6 +222,7 @@ export type LectureUpdate = {
   status?: LectureStatus;
   recurrence_rule?: RecurrenceRule | null;
   recurrence_group_id?: string | null;
+  is_recurrence_exception?: boolean;
   reminder_overrides?: LectureReminderOverrides | null;
   updated_at?: string;
 };

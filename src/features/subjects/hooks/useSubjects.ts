@@ -4,6 +4,7 @@ import {
   createSubject,
   deleteSubject,
   fetchSubjects,
+  toggleSubjectArchive,
   updateSubject,
 } from '@/features/subjects/services/subjectService';
 import type { SubjectFormValues } from '@/features/subjects/schemas/subjectSchema';
@@ -44,7 +45,31 @@ export function useUpdateSubjectMutation() {
   return useMutation({
     mutationFn: ({ subjectId, values }: { subjectId: string; values: SubjectFormValues }) => {
       if (!user) throw new Error('يجب تسجيل الدخول أولاً.');
-      return updateSubject(user.id, subjectId, values);
+      return updateSubject(user.id, subjectId, {
+        name: values.name,
+        color: values.color,
+        instructor: values.instructor,
+        description: values.description,
+        is_active: values.isActive,
+      });
+    },
+    onSuccess: () => {
+      if (user) {
+        void queryClient.invalidateQueries({ queryKey: subjectsQueryKey(user.id) });
+        void queryClient.invalidateQueries({ queryKey: ['lectures', user.id] });
+      }
+    },
+  });
+}
+
+export function useArchiveSubjectMutation() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ subjectId, isActive }: { subjectId: string; isActive: boolean }) => {
+      if (!user) throw new Error('يجب تسجيل الدخول أولاً.');
+      return toggleSubjectArchive(user.id, subjectId, isActive);
     },
     onSuccess: () => {
       if (user) {

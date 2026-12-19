@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { CheckCircle2, Pencil, Plus } from 'lucide-react';
 import { computeDayOverlapLayout } from '@/features/calendar/utils/calendarLayout';
 import type { LectureWithSubject } from '@/types/database';
 import { cn } from '@/utils/cn';
@@ -8,6 +8,7 @@ import {
   ARABIC_WEEKDAYS_SHORT,
   formatArabicTime,
   getDayOfWeekFromDateStr,
+  getDisplayLectureStatus,
   utcIsoToZonedParts,
 } from '@/utils/dateTime';
 
@@ -17,6 +18,7 @@ interface TimeGridViewProps {
   lecturesByDate: Record<string, LectureWithSubject[]>;
   timezone: string;
   onSelectLecture: (lecture: LectureWithSubject) => void;
+  onEditLecture?: (lecture: LectureWithSubject) => void;
   onCreateAtSlot: (dateStr: string, startTime: string, endTime: string) => void;
 }
 
@@ -39,6 +41,7 @@ export function TimeGridView({
   lecturesByDate,
   timezone,
   onSelectLecture,
+  onEditLecture,
   onCreateAtSlot,
 }: TimeGridViewProps) {
   const isDayView = dates.length === 1;
@@ -121,19 +124,17 @@ export function TimeGridView({
 
         {positioned.map(({ lecture, startMin, endMin, column, totalColumns }) => {
           const topPx = Math.max(2, ((startMin - startMinOffset) / 60) * HOUR_HEIGHT_PX + 2);
-          const heightPx = Math.max(40, ((endMin - startMin) / 60) * HOUR_HEIGHT_PX - 6);
+          const heightPx = Math.max(44, ((endMin - startMin) / 60) * HOUR_HEIGHT_PX - 6);
           const widthPct = 100 / totalColumns;
           const rightPct = column * widthPct;
           const color = resolveLectureColor(lecture.color, lecture.subject?.color);
+          const displayStatus = getDisplayLectureStatus(lecture);
+          const isPast = displayStatus === 'completed' || displayStatus === 'cancelled';
+          const isOngoing = displayStatus === 'ongoing';
 
           return (
-            <button
+            <div
               key={lecture.id}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectLecture(lecture);
-              }}
               style={{
                 top: `${topPx}px`,
                 height: `${heightPx}px`,
@@ -141,21 +142,62 @@ export function TimeGridView({
                 right: `calc(${rightPct}% + 2px)`,
                 backgroundColor: color,
               }}
-              className="absolute z-10 overflow-hidden rounded-2xl border border-white/25 px-2 py-1.5 text-right text-white shadow-soft transition-all duration-150 hover:z-30 hover:-translate-y-0.5 hover:shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-dark dark:focus-visible:ring-white"
-            >
-              <p className="truncate text-[10px] font-semibold text-white/90">
-                {formatArabicTime(lecture.start_at, timezone)} -{' '}
-                {formatArabicTime(lecture.end_at, timezone)}
-              </p>
-              <p className="mt-0.5 truncate text-xs font-extrabold leading-snug">
-                {lecture.title}
-              </p>
-              {showExtraDetails && (lecture.subject?.name || lecture.instructor) && (
-                <p className="mt-1 truncate text-[11px] text-white/85">
-                  {[lecture.subject?.name, lecture.instructor].filter(Boolean).join(' • ')}
-                </p>
+              className={cn(
+                'group/card absolute z-10 overflow-hidden rounded-2xl border border-white/25 text-right text-white shadow-soft transition-all duration-150 hover:z-30 hover:-translate-y-0.5 hover:shadow-card',
+                isPast && 'opacity-65 saturate-75',
+                isOngoing && 'ring-2 ring-accent',
               )}
-            </button>
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectLecture(lecture);
+                }}
+                className="flex h-full w-full flex-col justify-start px-2 py-1.5 text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-dark dark:focus-visible:ring-white"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <p className="truncate text-[10px] font-semibold text-white/90">
+                    {formatArabicTime(lecture.start_at, timezone)} -{' '}
+                    {formatArabicTime(lecture.end_at, timezone)}
+                  </p>
+                  {displayStatus === 'completed' && (
+                    <CheckCircle2
+                      className="h-3 w-3 shrink-0 text-white/90"
+                      aria-label="مكتملة"
+                    />
+                  )}
+                </div>
+                <p
+                  className={cn(
+                    'mt-0.5 truncate text-xs font-extrabold leading-snug',
+                    displayStatus === 'cancelled' && 'line-through',
+                  )}
+                >
+                  {lecture.title}
+                </p>
+                {showExtraDetails && (lecture.subject?.name || lecture.instructor) && (
+                  <p className="mt-1 truncate text-[11px] text-white/85">
+                    {[lecture.subject?.name, lecture.instructor].filter(Boolean).join(' • ')}
+                  </p>
+                )}
+              </button>
+
+              {onEditLecture && (
+                <button
+                  type="button"
+                  aria-label={`تعديل سريع: ${lecture.title}`}
+                  title="تعديل سريع"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditLecture(lecture);
+                  }}
+                  className="absolute bottom-1.5 left-1.5 flex h-6 w-6 items-center justify-center rounded-lg bg-black/25 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/40 focus:opacity-100 group-hover/card:opacity-100"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              )}
+            </div>
           );
         })}
       </div>

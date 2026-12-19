@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { CheckCircle2, Plus } from 'lucide-react';
 import type { LectureWithSubject } from '@/types/database';
 import { cn } from '@/utils/cn';
 import { resolveLectureColor } from '@/utils/colors';
@@ -7,6 +7,7 @@ import {
   ARABIC_WEEKDAYS_SHORT,
   CALENDAR_WEEKDAY_ORDER,
   formatArabicTime,
+  getDisplayLectureStatus,
 } from '@/utils/dateTime';
 
 interface MonthViewProps {
@@ -79,16 +80,23 @@ export function MonthView({
               )}
             >
               <div className="mb-1.5 flex items-center justify-between">
-                <span
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onFocusDay(dateStr);
+                  }}
+                  title="عرض محاضرات هذا اليوم"
+                  aria-label={`عرض محاضرات ${dateStr}`}
                   className={cn(
-                    'flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold',
+                    'flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold transition-colors',
                     isToday
                       ? 'bg-primary text-white shadow-soft'
-                      : 'text-dark/80 dark:text-white/85',
+                      : 'text-dark/80 hover:bg-primary/15 hover:text-primary dark:text-white/85 dark:hover:bg-primary/25 dark:hover:text-lavender',
                   )}
                 >
                   {dayNumber}
-                </span>
+                </button>
 
                 <span
                   aria-hidden="true"
@@ -104,6 +112,10 @@ export function MonthView({
                     lecture.color,
                     lecture.subject?.color,
                   );
+                  const displayStatus = getDisplayLectureStatus(lecture);
+                  const isPast =
+                    displayStatus === 'completed' || displayStatus === 'cancelled';
+
                   return (
                     <button
                       key={lecture.id}
@@ -113,9 +125,16 @@ export function MonthView({
                         onSelectLecture(lecture);
                       }}
                       title={`${lecture.title} — ${formatArabicTime(lecture.start_at, timezone)}`}
-                      className="flex w-full items-center gap-1.5 truncate rounded-lg px-1.5 py-1 text-right text-[11px] font-bold text-white shadow-sm transition-opacity hover:opacity-90"
+                      className={cn(
+                        'flex w-full items-center gap-1 truncate rounded-lg px-1.5 py-1 text-right text-[11px] font-bold text-white shadow-sm transition-opacity hover:opacity-90',
+                        isPast && 'opacity-60 saturate-75',
+                        displayStatus === 'cancelled' && 'line-through',
+                      )}
                       style={{ backgroundColor: color }}
                     >
+                      {displayStatus === 'completed' && (
+                        <CheckCircle2 className="h-3 w-3 shrink-0 opacity-90" />
+                      )}
                       <span className="hidden shrink-0 opacity-90 sm:inline">
                         {formatArabicTime(lecture.start_at, timezone)}
                       </span>

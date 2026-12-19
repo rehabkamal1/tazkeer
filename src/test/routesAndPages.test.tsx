@@ -66,11 +66,23 @@ vi.mock('@/features/lectures/hooks/useLectures', () => ({
 
 vi.mock('@/features/subjects/hooks/useSubjects', () => ({
   useSubjectsQuery: () => ({
-    data: [{ id: 'sub-1', user_id: 'u1', name: 'هندسة البرمجيات', color: '#7251E8', created_at: '2026-12-19T12:00:00Z' }],
+    data: [
+      {
+        id: 'sub-1',
+        user_id: 'u1',
+        name: 'هندسة البرمجيات',
+        color: '#7251E8',
+        instructor: 'د. كريم سامي',
+        description: 'مادة أساسية',
+        is_active: true,
+        created_at: '2026-12-19T12:00:00Z',
+      },
+    ],
     isLoading: false,
   }),
   useCreateSubjectMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateSubjectMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useArchiveSubjectMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteSubjectMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
@@ -238,22 +250,26 @@ describe('الصفحات وحماية المسارات في تذكير (المر
 
     await user.click(quickAddBtn);
     expect(
-      await screen.findByRole('heading', { name: 'إضافة محاضرة جديدة' }),
+      await screen.findByRole('heading', { name: 'جدولة محاضرة جديدة' }),
     ).toBeInTheDocument();
   });
 
-  it('يعرض التقويم المحدّث بأوضاع العرض الثلاثة والشريط الجانبي', async () => {
+  it('يعرض التقويم المحدّث بأوضاع العرض الأربعة (أسبوعي/يومي/شهري/أجندة) وفلاتر الجدول', async () => {
     const user = userEvent.setup();
     mockUseAuth.mockReturnValue(buildAuthenticatedUser());
 
     renderAtRoute('/calendar');
 
     expect(screen.getByRole('tab', { name: 'شهري' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'أسبوعي' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'أسبوعي' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'يومي' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'أجندة' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'أجندة' }));
+    expect(screen.getByRole('tab', { name: 'أجندة' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('tab', { name: 'يومي' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'شهري' }));
     expect(screen.getByRole('tab', { name: 'شهري' })).toHaveAttribute(

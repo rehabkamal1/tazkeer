@@ -6,24 +6,34 @@ import type {
   LectureStatus,
   LectureUpdate,
   LectureWithSubject,
+  WeekdayTimeSlot,
 } from '@/types/database';
 import { DEFAULT_LECTURE_COLOR } from '@/utils/colors';
-import { zonedDateTimeToUtcIso } from '@/utils/dateTime';
+import {
+  addDaysToDateStr,
+  utcIsoToZonedParts,
+  zonedDateTimeToUtcIso,
+} from '@/utils/dateTime';
 
 const LECTURE_SELECT = `
   *,
   subject:subjects (
     id,
     name,
-    color
+    color,
+    instructor,
+    is_active
   )
 `;
+
+export type RecurrenceMutationScope = 'single' | 'following' | 'all';
 
 export interface LectureListFilters {
   page?: number;
   pageSize?: number;
   search?: string;
   subjectId?: string;
+  instructor?: string;
   status?: 'all' | LectureStatus;
   sortOrder?: 'asc' | 'desc';
 }
@@ -49,10 +59,7 @@ export async function fetchLectureById(
     .eq('user_id', userId)
     .maybeSingle();
 
-  if (error) {
-    throw error;
-  }
-
+  if (error) throw error;
   return (data ?? null) as unknown as LectureWithSubject | null;
 }
 
@@ -73,11 +80,20 @@ export async function fetchLecturesPaginated(
     .eq('user_id', userId);
 
   if (filters.subjectId && filters.subjectId !== 'all') {
-    query = query.eq('subject_id', filters.subjectId);
+    if (filters.subjectId === 'unassigned') {
+      query = query.is('subject_id', null);
+    } else {
+      query = query.eq('subject_id', filters.subjectId);
+    }
   }
 
   if (filters.status && filters.status !== 'all') {
     query = query.eq('status', filters.status);
+  }
+
+  if (filters.instructor?.trim()) {
+    const cleanInstructor = filters.instructor.trim().replace(/[,%]/g, '');
+    query = query.ilike('instructor', `%${cleanInstructor}%`);
   }
 
   if (filters.search?.trim()) {
@@ -92,10 +108,7 @@ export async function fetchLecturesPaginated(
     .range(from, to);
 
   const { data, error, count } = await query;
-
-  if (error) {
-    throw error;
-  }
+  if (error) throw error;
 
   const total = count ?? 0;
 
@@ -108,9 +121,6 @@ export async function fetchLecturesPaginated(
   };
 }
 
-/**
- * Fetches lectures overlapping a calendar UTC window [rangeStartIso, rangeEndIso].
- */
 export async function fetchLecturesInRange(
   userId: string,
   rangeStartIso: string,
@@ -127,16 +137,10 @@ export async function fetchLecturesInRange(
     .order('start_at', { ascending: true })
     .limit(500);
 
-  if (error) {
-    throw error;
-  }
-
+  if (error) throw error;
   return (data ?? []) as unknown as LectureWithSubject[];
 }
 
-/**
- * Fetches user lectures for real Dashboard calculations (bounded safely to 500 most relevant records).
- */
 export async function fetchDashboardLectures(
   userId: string,
 ): Promise<LectureWithSubject[]> {
@@ -149,10 +153,7 @@ export async function fetchDashboardLectures(
     .order('start_at', { ascending: true })
     .limit(500);
 
-  if (error) {
-    throw error;
-  }
-
+  if (error) throw error;
   return (data ?? []) as unknown as LectureWithSubject[];
 }
 
@@ -173,9 +174,30 @@ function generateUuid(): string {
   });
 }
 
-/**
- * Creates a single lecture or a bounded recurring series sharing one `recurrence_group_id`.
- */
+function buildReminderOverrides(values: LectureFormValues) {
+  return values.reminderUseDefaults
+    ? null
+    : {
+        use_defaults: false,
+        enabled: values.reminderEnabled,
+        offsets_minutes: Array.from(new Set(values.reminderOffsets)).sort((a, b) => a - b),
+      };
+}
+
+function toNumericWeekdaySlots(
+  slots?: Record<string, WeekdayTimeSlot>,
+): Record<number, WeekdayTimeSlot> | undefined {
+  if (!slots) return undefined;
+  const out: Record<number, WeekdayTimeSlot> = {};
+  for (const [k, v] of Object.entries(slots)) {
+    const num = Number(k);
+    if (!Number.isNaN(num) && v?.startTime && v?.endTime) {
+      out[num] = v;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export async function createLecturesFromForm(
   userId: string,
   values: LectureFormValues,
@@ -190,21 +212,25 @@ export async function createLecturesFromForm(
     timezone,
     frequency: values.recurrenceFrequency,
     weekdays: values.recurrenceWeekdays,
+    weekdaySlots: toNumericWeekdaySlots(values.weekdaySlots),
+    endType: values.recurrenceEndType,
     until: values.recurrenceUntil,
+    count: values.recurrenceCount,
   });
 
   const isSeries = recurrenceRule !== null && occurrences.length > 1;
   const recurrenceGroupId = isSeries ? generateUuid() : null;
+  const reminderOverrides = buildReminderOverrides(values);
 
-  const reminderOverrides = values.reminderUseDefaults
-    ? null
-    : {
-        use_defaults: false,
-        enabled: values.reminderEnabled,
-        offsets_minutes: Array.from(new Set(values.reminderOffsets)).sort((a, b) => a - b),
-      };
+  // Deduplicate defensively by start_at
+  const seenStarts = new Set<string>();
+  const uniqueOccurrences = occurrences.filter((occ) => {
+    if (seenStarts.has(occ.start_at)) return false;
+    seenStarts.add(occ.start_at);
+    return true;
+  });
 
-  const rows: LectureInsert[] = occurrences.map((occ) => ({
+  const rows: LectureInsert[] = uniqueOccurrences.map((occ) => ({
     user_id: userId,
     subject_id: values.subjectId ? values.subjectId : null,
     title: values.title.trim(),
@@ -217,6 +243,7 @@ export async function createLecturesFromForm(
     status: values.status,
     recurrence_rule: isSeries ? recurrenceRule : null,
     recurrence_group_id: recurrenceGroupId,
+    is_recurrence_exception: false,
     reminder_overrides: reminderOverrides,
   }));
 
@@ -225,9 +252,7 @@ export async function createLecturesFromForm(
     .insert(rows)
     .select(LECTURE_SELECT);
 
-  if (error) {
-    throw error;
-  }
+  if (error) throw error;
 
   const created = (data ?? []) as unknown as LectureWithSubject[];
 
@@ -239,55 +264,118 @@ export async function createLecturesFromForm(
 }
 
 /**
- * Updates ONLY a single lecture occurrence so editing one item never unintentionally
- * modifies the rest of a recurring series.
+ * Updates a single occurrence, this + following occurrences, or the entire non-completed series.
+ * - Preserves `recurrence_group_id` relationship.
+ * - Never unexpectedly mutates past completed occurrences when editing a series.
+ * - Triggers Phase 3 Postgres job sync automatically on every updated row.
  */
-export async function updateSingleLecture(
+export async function updateLectureWithScope(
   userId: string,
-  lectureId: string,
+  originalLecture: LectureWithSubject,
   values: LectureFormValues,
   timezone: string,
-): Promise<LectureWithSubject> {
+  scope: RecurrenceMutationScope = 'single',
+): Promise<{ updatedCount: number }> {
   assertSupabaseConfigured();
 
-  const startAt = zonedDateTimeToUtcIso(values.date, values.startTime, timezone);
-  const endAt = zonedDateTimeToUtcIso(values.date, values.endTime, timezone);
+  const reminderOverrides = buildReminderOverrides(values);
+  const nowIso = new Date().toISOString();
 
-  const reminderOverrides = values.reminderUseDefaults
-    ? null
-    : {
-        use_defaults: false,
-        enabled: values.reminderEnabled,
-        offsets_minutes: Array.from(new Set(values.reminderOffsets)).sort((a, b) => a - b),
-      };
-
-  const updates: LectureUpdate = {
+  const commonMetadata: Partial<LectureUpdate> = {
     subject_id: values.subjectId ? values.subjectId : null,
     title: values.title.trim(),
     instructor: values.instructor?.trim() || null,
     description: values.description?.trim() || null,
     meeting_url: values.meetingUrl?.trim() || null,
-    start_at: startAt,
-    end_at: endAt,
     color: values.color || DEFAULT_LECTURE_COLOR,
     status: values.status,
     reminder_overrides: reminderOverrides,
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
   };
 
-  const { data, error } = await supabase
-    .from('lectures')
-    .update(updates)
-    .eq('id', lectureId)
-    .eq('user_id', userId)
-    .select(LECTURE_SELECT)
-    .single();
+  if (scope === 'single' || !originalLecture.recurrence_group_id) {
+    const startAt = zonedDateTimeToUtcIso(values.date, values.startTime, timezone);
+    const endAt = zonedDateTimeToUtcIso(values.date, values.endTime, timezone);
 
-  if (error) {
-    throw error;
+    const { error } = await supabase
+      .from('lectures')
+      .update({
+        ...commonMetadata,
+        start_at: startAt,
+        end_at: endAt,
+        ...(originalLecture.recurrence_group_id ? { is_recurrence_exception: true } : {}),
+      })
+      .eq('id', originalLecture.id)
+      .eq('user_id', userId);
+
+    if (error) throw error;
+    return { updatedCount: 1 };
   }
 
-  return data as unknown as LectureWithSubject;
+  // Scoped series update ('following' or 'all'): never overwrite past completed occurrences
+  let query = supabase
+    .from('lectures')
+    .select('id, start_at, end_at, status, is_recurrence_exception')
+    .eq('user_id', userId)
+    .eq('recurrence_group_id', originalLecture.recurrence_group_id)
+    .neq('status', 'completed');
+
+  if (scope === 'following') {
+    query = query.gte('start_at', originalLecture.start_at);
+  }
+
+  const { data: targets, error: fetchErr } = await query;
+  if (fetchErr) throw fetchErr;
+
+  const originalStartParts = utcIsoToZonedParts(originalLecture.start_at, timezone);
+  const originalEndParts = utcIsoToZonedParts(originalLecture.end_at, timezone);
+  const dayShift = Math.round(
+    (Date.parse(`${values.date}T00:00:00Z`) -
+      Date.parse(`${originalStartParts.dateStr}T00:00:00Z`)) /
+      86_400_000,
+  );
+  const timeChanged =
+    values.startTime !== originalStartParts.timeStr ||
+    values.endTime !== originalEndParts.timeStr;
+
+  const rowsToUpdate = targets ?? [];
+  for (const row of rowsToUpdate) {
+    const rowStartParts = utcIsoToZonedParts(row.start_at, timezone);
+    const rowEndParts = utcIsoToZonedParts(row.end_at, timezone);
+    const targetDate = dayShift !== 0 ? addDaysToDateStr(rowStartParts.dateStr, dayShift) : rowStartParts.dateStr;
+
+    // Preserve individually customized occurrence time unless this is the edited anchor or time changed intentionally
+    const preserveExceptionTime =
+      row.id !== originalLecture.id && row.is_recurrence_exception && !timeChanged;
+
+    const nextStartTime = preserveExceptionTime
+      ? rowStartParts.timeStr
+      : timeChanged || row.id === originalLecture.id
+        ? values.startTime
+        : rowStartParts.timeStr;
+    const nextEndTime = preserveExceptionTime
+      ? rowEndParts.timeStr
+      : timeChanged || row.id === originalLecture.id
+        ? values.endTime
+        : rowEndParts.timeStr;
+
+    const nextStartAt = zonedDateTimeToUtcIso(targetDate, nextStartTime, timezone);
+    const nextEndAt = zonedDateTimeToUtcIso(targetDate, nextEndTime, timezone);
+
+    const { error: updErr } = await supabase
+      .from('lectures')
+      .update({
+        ...commonMetadata,
+        start_at: nextStartAt,
+        end_at: nextEndAt,
+      })
+      .eq('id', row.id)
+      .eq('user_id', userId);
+
+    if (updErr) throw updErr;
+  }
+
+  return { updatedCount: rowsToUpdate.length };
 }
 
 export async function updateLectureStatus(
@@ -305,43 +393,42 @@ export async function updateLectureStatus(
     .select(LECTURE_SELECT)
     .single();
 
-  if (error) {
-    throw error;
-  }
-
+  if (error) throw error;
   return data as unknown as LectureWithSubject;
 }
 
-export async function deleteSingleLecture(
+export async function deleteLectureWithScope(
   userId: string,
-  lectureId: string,
+  lecture: Pick<LectureWithSubject, 'id' | 'recurrence_group_id' | 'start_at'>,
+  scope: RecurrenceMutationScope = 'single',
 ): Promise<void> {
   assertSupabaseConfigured();
+
+  if (scope === 'all' && lecture.recurrence_group_id) {
+    const { error } = await supabase
+      .from('lectures')
+      .delete()
+      .eq('recurrence_group_id', lecture.recurrence_group_id)
+      .eq('user_id', userId);
+    if (error) throw error;
+    return;
+  }
+
+  if (scope === 'following' && lecture.recurrence_group_id) {
+    const { error } = await supabase
+      .from('lectures')
+      .delete()
+      .eq('recurrence_group_id', lecture.recurrence_group_id)
+      .eq('user_id', userId)
+      .gte('start_at', lecture.start_at);
+    if (error) throw error;
+    return;
+  }
 
   const { error } = await supabase
     .from('lectures')
     .delete()
-    .eq('id', lectureId)
+    .eq('id', lecture.id)
     .eq('user_id', userId);
-
-  if (error) {
-    throw error;
-  }
-}
-
-export async function deleteLectureSeries(
-  userId: string,
-  recurrenceGroupId: string,
-): Promise<void> {
-  assertSupabaseConfigured();
-
-  const { error } = await supabase
-    .from('lectures')
-    .delete()
-    .eq('recurrence_group_id', recurrenceGroupId)
-    .eq('user_id', userId);
-
-  if (error) {
-    throw error;
-  }
+  if (error) throw error;
 }

@@ -38,7 +38,7 @@ describe('محرك تكرار المحاضرات (Recurrence Engine)', () => {
       '2026-12-24',
     ]);
     expect(daily.recurrenceRule?.frequency).toBe('daily');
-    expect(daily.recurrenceRule?.version).toBe(1);
+    expect(daily.recurrenceRule?.version).toBe(2);
 
     const weekly = generateRecurrenceOccurrences({
       startDate: '2026-12-20',

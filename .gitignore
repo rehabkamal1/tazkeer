@@ -15,6 +15,9 @@ dev-dist
 *.log
 npm-debug.log*
 
+# Supabase CLI temp files
+supabase/.temp/
+
 # Editor
 .vscode/*
 !.vscode/extensions.json

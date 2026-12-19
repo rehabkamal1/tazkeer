@@ -1,16 +1,27 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink, Plus } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Filter,
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { AgendaView } from '@/features/calendar/components/AgendaView';
 import { CalendarSideRail } from '@/features/calendar/components/CalendarSideRail';
 import { MonthView } from '@/features/calendar/components/MonthView';
 import { TimeGridView } from '@/features/calendar/components/TimeGridView';
 import {
+  AGENDA_WINDOW_DAYS,
+  filterCalendarLectures,
   getCalendarRangeUtc,
   groupLecturesByDate,
+  type CalendarStatusFilter,
   type CalendarViewMode,
 } from '@/features/calendar/utils/calendarLayout';
 import { computeDashboardStatistics } from '@/features/dashboard/utils/dashboardStats';
@@ -25,6 +36,7 @@ import {
   useDashboardLecturesQuery,
 } from '@/features/lectures/hooks/useLectures';
 import { useSnoozeReminderMutation } from '@/features/notifications/hooks/useNotifications';
+import { useSubjectsQuery } from '@/features/subjects/hooks/useSubjects';
 import { useToast } from '@/hooks/useToast';
 import type { LectureWithSubject } from '@/types/database';
 import { cn } from '@/utils/cn';
@@ -38,10 +50,25 @@ import {
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 
 const VIEW_TABS: { id: CalendarViewMode; label: string }[] = [
-  { id: 'month', label: 'شهري' },
   { id: 'week', label: 'أسبوعي' },
   { id: 'day', label: 'يومي' },
+  { id: 'month', label: 'شهري' },
+  { id: 'agenda', label: 'أجندة' },
 ];
+
+const STATUS_OPTIONS: { id: CalendarStatusFilter; label: string }[] = [
+  { id: 'all', label: 'كل الحالات' },
+  { id: 'upcoming', label: 'القادمة' },
+  { id: 'completed', label: 'المكتملة' },
+  { id: 'cancelled', label: 'الملغاة' },
+];
+
+function getInitialCalendarView(): CalendarViewMode {
+  if (typeof window !== 'undefined' && window.innerWidth < 768) {
+    return 'agenda';
+  }
+  return 'week';
+}
 
 export function CalendarPage() {
   const { profile } = useAuth();
@@ -49,8 +76,13 @@ export function CalendarPage() {
   const timezone = profile?.timezone || DEFAULT_TIMEZONE;
   const todayDateStr = getTodayDateStr(timezone);
 
-  const [view, setView] = useState<CalendarViewMode>('week');
+  const [view, setView] = useState<CalendarViewMode>(getInitialCalendarView);
   const [anchorDateStr, setAnchorDateStr] = useState<string>(todayDateStr);
+
+  // Timetable filters
+  const [subjectFilter, setSubjectFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<CalendarStatusFilter>('all');
+  const [instructorFilter, setInstructorFilter] = useState<string>('all');
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [prefill, setPrefill] = useState<LecturePrefill | null>(null);
@@ -68,11 +100,36 @@ export function CalendarPage() {
     endIso,
   );
   const { data: allLectures = [] } = useDashboardLecturesQuery();
+  const { data: subjects = [] } = useSubjectsQuery();
   const snoozeMutation = useSnoozeReminderMutation();
 
+  const instructors = useMemo(() => {
+    const set = new Set<string>();
+    for (const lec of allLectures) {
+      if (lec.instructor?.trim()) set.add(lec.instructor.trim());
+    }
+    for (const sub of subjects) {
+      if (sub.instructor?.trim()) set.add(sub.instructor.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ar'));
+  }, [allLectures, subjects]);
+
+  const hasActiveFilters =
+    subjectFilter !== 'all' || statusFilter !== 'all' || instructorFilter !== 'all';
+
+  const filteredLectures = useMemo(
+    () =>
+      filterCalendarLectures(lectures, {
+        subjectId: subjectFilter,
+        status: statusFilter,
+        instructor: instructorFilter,
+      }),
+    [lectures, subjectFilter, statusFilter, instructorFilter],
+  );
+
   const lecturesByDate = useMemo(
-    () => groupLecturesByDate(lectures, timezone),
-    [lectures, timezone],
+    () => groupLecturesByDate(filteredLectures, timezone),
+    [filteredLectures, timezone],
   );
   const allLecturesByDate = useMemo(
     () => groupLecturesByDate(allLectures, timezone),
@@ -81,6 +138,11 @@ export function CalendarPage() {
   const { nextLecture } = useMemo(
     () => computeDashboardStatistics(allLectures, timezone),
     [allLectures, timezone],
+  );
+
+  const activeSubjects = useMemo(
+    () => subjects.filter((s) => s.is_active !== false),
+    [subjects],
   );
 
   const periodHeading = useMemo(() => {
@@ -92,6 +154,11 @@ export function CalendarPage() {
     }
     const first = dates[0];
     const last = dates[dates.length - 1];
+    if (view === 'agenda') {
+      return `أجندة ${Number(first.split('-')[2])} – ${Number(
+        last.split('-')[2],
+      )} ${formatArabicMonthYear(last)}`;
+    }
     return `${formatArabicMonthYear(first)} (${Number(first.split('-')[2])} – ${Number(
       last.split('-')[2],
     )})`;
@@ -102,9 +169,17 @@ export function CalendarPage() {
       setAnchorDateStr((prev) => addMonthsToDateStr(prev, direction));
     } else if (view === 'week') {
       setAnchorDateStr((prev) => addDaysToDateStr(prev, direction * 7));
+    } else if (view === 'agenda') {
+      setAnchorDateStr((prev) => addDaysToDateStr(prev, direction * AGENDA_WINDOW_DAYS));
     } else {
       setAnchorDateStr((prev) => addDaysToDateStr(prev, direction));
     }
+  };
+
+  const resetFilters = () => {
+    setSubjectFilter('all');
+    setStatusFilter('all');
+    setInstructorFilter('all');
   };
 
   const handleOpenCreate = (nextPrefill?: LecturePrefill) => {
@@ -130,7 +205,7 @@ export function CalendarPage() {
 
   return (
     <div className="grid min-w-0 gap-5 xl:grid-cols-12">
-      {/* Side Rail (Mini Calendar, Subjects Progress, Up Next Card) */}
+      {/* Side Rail (Mini Calendar, Interactive Subject Color Legend, Up Next Card) */}
       <div className="order-2 min-w-0 xl:order-1 xl:col-span-3">
         <CalendarSideRail
           anchorDateStr={anchorDateStr}
@@ -139,17 +214,21 @@ export function CalendarPage() {
           allLectures={allLectures}
           nextLecture={nextLecture}
           timezone={timezone}
-          onSelectDate={(dateStr) => setAnchorDateStr(dateStr)}
+          selectedSubjectId={subjectFilter}
+          onSelectSubject={setSubjectFilter}
+          onSelectDate={(dateStr) => {
+            setAnchorDateStr(dateStr);
+          }}
           onSelectLecture={setSelectedLecture}
           onSnoozeLecture={(lec) => void handleSnoozeNext(lec)}
           isSnoozing={snoozeMutation.isPending}
         />
       </div>
 
-      {/* Main Signature Lavender-Glass Calendar Workspace */}
+      {/* Main Academic Timetable Workspace */}
       <div className="order-1 min-w-0 space-y-4 xl:order-2 xl:col-span-9">
         {isError && (
-          <Alert variant="error" title="تعذّر تحميل بيانات التقويم">
+          <Alert variant="error" title="تعذّر تحميل بيانات الجدول الزمني">
             <div className="mt-2 flex items-center gap-3">
               <span>حدث خطأ أثناء جلب المحاضرات لهذه الفترة.</span>
               <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
@@ -159,11 +238,122 @@ export function CalendarPage() {
           </Alert>
         )}
 
+        {/* Timetable Filter Bar & Subject Legend */}
+        <Card padding="sm" className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-dark/70 dark:text-white/75">
+              <Filter className="h-3.5 w-3.5 text-primary dark:text-lavender" />
+              <span>تصفية الجدول:</span>
+            </span>
+
+            <select
+              aria-label="تصفية حسب المادة"
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(e.target.value)}
+              className="rounded-xl border border-primary/15 bg-background/80 px-3 py-1.5 text-xs font-bold text-dark focus:border-primary focus:outline-none dark:border-white/10 dark:bg-dark-elevated dark:text-white"
+            >
+              <option value="all">كل المواد</option>
+              <option value="unassigned">بدون مادة</option>
+              {subjects.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name}
+                  {sub.is_active === false ? ' (مؤرشفة)' : ''}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="تصفية حسب الحالة"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as CalendarStatusFilter)}
+              className="rounded-xl border border-primary/15 bg-background/80 px-3 py-1.5 text-xs font-bold text-dark focus:border-primary focus:outline-none dark:border-white/10 dark:bg-dark-elevated dark:text-white"
+            >
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            {instructors.length > 0 && (
+              <select
+                aria-label="تصفية حسب المحاضر"
+                value={instructorFilter}
+                onChange={(e) => setInstructorFilter(e.target.value)}
+                className="rounded-xl border border-primary/15 bg-background/80 px-3 py-1.5 text-xs font-bold text-dark focus:border-primary focus:outline-none dark:border-white/10 dark:bg-dark-elevated dark:text-white"
+              >
+                <option value="all">كل المحاضرين</option>
+                {instructors.map((inst) => (
+                  <option key={inst} value={inst}>
+                    {inst}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 rounded-xl border border-primary/20 bg-primary-50 px-2.5 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary-100 dark:border-lavender/20 dark:bg-primary/20 dark:text-lavender"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>إعادة التعيين</span>
+              </button>
+            )}
+
+            <span className="mr-auto text-[11px] font-bold text-dark/50 dark:text-white/50">
+              {filteredLectures.length} من {lectures.length} محاضرة
+            </span>
+          </div>
+
+          {/* Inline Subject Color Legend Pills */}
+          {activeSubjects.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-primary/10 pt-2.5 dark:border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setSubjectFilter('all')}
+                className={cn(
+                  'rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors',
+                  subjectFilter === 'all'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-background text-dark/70 hover:bg-primary-50 dark:bg-dark-elevated dark:text-white/75',
+                )}
+              >
+                الكل
+              </button>
+              {activeSubjects.map((sub) => {
+                const isSelected = subjectFilter === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setSubjectFilter(isSelected ? 'all' : sub.id)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-all',
+                      isSelected
+                        ? 'border-transparent text-white shadow-sm'
+                        : 'border-primary/10 bg-background/80 text-dark/80 hover:border-primary/30 dark:border-white/10 dark:bg-dark-elevated dark:text-white/80',
+                    )}
+                    style={isSelected ? { backgroundColor: sub.color } : undefined}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: isSelected ? '#FFFFFF' : sub.color }}
+                    />
+                    <span className="max-w-[140px] truncate">{sub.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
         <div className="calendar-shell-gradient rounded-[30px] p-4 shadow-card sm:p-5">
           {/* Header Row */}
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-xl font-extrabold text-white sm:text-2xl">
+              <h2 className="text-lg font-extrabold text-white sm:text-2xl">
                 {periodHeading}
               </h2>
 
@@ -196,11 +386,11 @@ export function CalendarPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-              {/* View Switcher */}
+              {/* View Switcher (Week / Day / Month / Agenda) */}
               <div
                 role="tablist"
                 aria-label="طريقة عرض التقويم"
-                className="glass-pill inline-flex rounded-full p-1"
+                className="glass-pill inline-flex flex-wrap rounded-full p-1"
               >
                 {VIEW_TABS.map((tab) => (
                   <button
@@ -210,7 +400,7 @@ export function CalendarPage() {
                     aria-selected={view === tab.id}
                     onClick={() => setView(tab.id)}
                     className={cn(
-                      'rounded-full px-3.5 py-1 text-xs font-extrabold transition-all',
+                      'rounded-full px-3 py-1 text-xs font-extrabold transition-all',
                       view === tab.id
                         ? 'bg-white text-dark shadow-soft'
                         : 'text-white/90 hover:text-white',
@@ -226,7 +416,7 @@ export function CalendarPage() {
                   href={nextLecture.meeting_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-dark px-4 py-2 text-xs font-extrabold text-white shadow-soft transition-opacity hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-dark px-3.5 py-2 text-xs font-extrabold text-white shadow-soft transition-opacity hover:opacity-90"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>انضم</span>
@@ -236,7 +426,7 @@ export function CalendarPage() {
               <button
                 type="button"
                 onClick={() => handleOpenCreate({ date: anchorDateStr })}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-primary shadow-soft transition-transform hover:scale-[1.02]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-primary shadow-soft transition-transform hover:scale-[1.02]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>محاضرة جديدة</span>
@@ -268,6 +458,16 @@ export function CalendarPage() {
                 setView('day');
               }}
             />
+          ) : view === 'agenda' ? (
+            <AgendaView
+              dates={dates}
+              todayDateStr={todayDateStr}
+              lecturesByDate={lecturesByDate}
+              timezone={timezone}
+              onSelectLecture={setSelectedLecture}
+              onEditLecture={handleEditLecture}
+              onCreateAtDate={(dateStr) => handleOpenCreate({ date: dateStr })}
+            />
           ) : (
             <TimeGridView
               dates={dates}
@@ -275,6 +475,7 @@ export function CalendarPage() {
               lecturesByDate={lecturesByDate}
               timezone={timezone}
               onSelectLecture={setSelectedLecture}
+              onEditLecture={handleEditLecture}
               onCreateAtSlot={(dateStr, startTime, endTime) =>
                 handleOpenCreate({ date: dateStr, startTime, endTime })
               }

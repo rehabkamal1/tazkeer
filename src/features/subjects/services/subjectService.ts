@@ -15,12 +15,21 @@ export async function fetchSubjects(userId: string): Promise<Subject[]> {
     throw error;
   }
 
-  return data ?? [];
+  return (data ?? []).map((item) => ({
+    ...item,
+    is_active: item.is_active ?? true,
+  }));
 }
 
 export async function createSubject(
   userId: string,
-  input: { name: string; color?: string },
+  input: {
+    name: string;
+    color?: string;
+    instructor?: string;
+    description?: string;
+    isActive?: boolean;
+  },
 ): Promise<Subject> {
   assertSupabaseConfigured();
 
@@ -28,6 +37,9 @@ export async function createSubject(
     user_id: userId,
     name: input.name.trim(),
     color: input.color || DEFAULT_LECTURE_COLOR,
+    instructor: input.instructor?.trim() || null,
+    description: input.description?.trim() || null,
+    is_active: input.isActive ?? true,
   };
 
   const { data, error } = await supabase
@@ -58,6 +70,14 @@ export async function updateSubject(
     .update({
       ...(updates.name !== undefined ? { name: updates.name.trim() } : {}),
       ...(updates.color !== undefined ? { color: updates.color } : {}),
+      ...(updates.instructor !== undefined
+        ? { instructor: updates.instructor?.trim() || null }
+        : {}),
+      ...(updates.description !== undefined
+        ? { description: updates.description?.trim() || null }
+        : {}),
+      ...(updates.is_active !== undefined ? { is_active: updates.is_active } : {}),
+      updated_at: new Date().toISOString(),
     })
     .eq('id', subjectId)
     .eq('user_id', userId)
@@ -72,6 +92,14 @@ export async function updateSubject(
   }
 
   return data;
+}
+
+export async function toggleSubjectArchive(
+  userId: string,
+  subjectId: string,
+  isActive: boolean,
+): Promise<Subject> {
+  return updateSubject(userId, subjectId, { is_active: isActive });
 }
 
 export async function deleteSubject(userId: string, subjectId: string): Promise<void> {

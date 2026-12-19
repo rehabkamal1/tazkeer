@@ -3,11 +3,23 @@ import {
   addDaysToDateStr,
   getMonthGridDates,
   getWeekDates,
+  isLectureEffectivelyCompleted,
+  isLectureEffectivelyUpcoming,
   utcIsoToZonedParts,
   zonedDateTimeToUtcIso,
 } from '@/utils/dateTime';
 
-export type CalendarViewMode = 'month' | 'week' | 'day';
+export type CalendarViewMode = 'month' | 'week' | 'day' | 'agenda';
+
+export type CalendarStatusFilter = 'all' | 'upcoming' | 'completed' | 'cancelled';
+
+export interface CalendarFilters {
+  subjectId: string;
+  status: CalendarStatusFilter;
+  instructor: string;
+}
+
+export const AGENDA_WINDOW_DAYS = 14;
 
 export interface PositionedLecture {
   lecture: LectureWithSubject;
@@ -44,12 +56,60 @@ export function getCalendarRangeUtc(
     };
   }
 
+  if (view === 'agenda') {
+    const dates = Array.from({ length: AGENDA_WINDOW_DAYS }, (_, idx) =>
+      addDaysToDateStr(anchorDateStr, idx),
+    );
+    const first = dates[0];
+    const afterLast = addDaysToDateStr(dates[dates.length - 1], 1);
+    return {
+      dates,
+      startIso: zonedDateTimeToUtcIso(first, '00:00', timezone),
+      endIso: zonedDateTimeToUtcIso(afterLast, '00:00', timezone),
+    };
+  }
+
   const nextDay = addDaysToDateStr(anchorDateStr, 1);
   return {
     dates: [anchorDateStr],
     startIso: zonedDateTimeToUtcIso(anchorDateStr, '00:00', timezone),
     endIso: zonedDateTimeToUtcIso(nextDay, '00:00', timezone),
   };
+}
+
+export function filterCalendarLectures(
+  lectures: LectureWithSubject[],
+  filters: CalendarFilters,
+  nowMs = Date.now(),
+): LectureWithSubject[] {
+  const normalizedInstructor = filters.instructor.trim().toLowerCase();
+
+  return lectures.filter((lecture) => {
+    if (filters.subjectId && filters.subjectId !== 'all') {
+      if (filters.subjectId === 'unassigned') {
+        if (lecture.subject_id !== null) return false;
+      } else if (lecture.subject_id !== filters.subjectId) {
+        return false;
+      }
+    }
+
+    if (filters.status === 'upcoming') {
+      if (!isLectureEffectivelyUpcoming(lecture, nowMs)) return false;
+    } else if (filters.status === 'completed') {
+      if (!isLectureEffectivelyCompleted(lecture, nowMs)) return false;
+    } else if (filters.status === 'cancelled') {
+      if (lecture.status !== 'cancelled') return false;
+    }
+
+    if (normalizedInstructor && normalizedInstructor !== 'all') {
+      const lecInstructor = (lecture.instructor ?? lecture.subject?.instructor ?? '')
+        .trim()
+        .toLowerCase();
+      if (lecInstructor !== normalizedInstructor) return false;
+    }
+
+    return true;
+  });
 }
 
 export function groupLecturesByDate(

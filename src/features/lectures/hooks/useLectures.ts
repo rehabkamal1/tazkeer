@@ -3,16 +3,16 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import type { LectureFormValues } from '@/features/lectures/schemas/lectureSchema';
 import {
   createLecturesFromForm,
-  deleteLectureSeries,
-  deleteSingleLecture,
+  deleteLectureWithScope,
   fetchDashboardLectures,
   fetchLectureById,
   fetchLecturesInRange,
   fetchLecturesPaginated,
   updateLectureStatus,
-  updateSingleLecture,
+  updateLectureWithScope,
   type LectureListFilters,
   type PaginatedLecturesResult,
+  type RecurrenceMutationScope,
 } from '@/features/lectures/services/lectureService';
 import type { LectureStatus, LectureWithSubject } from '@/types/database';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
@@ -24,7 +24,8 @@ export const lectureKeys = {
   range: (userId: string, startIso: string, endIso: string) =>
     ['lectures', userId, 'range', startIso, endIso] as const,
   dashboard: (userId: string) => ['lectures', userId, 'dashboard'] as const,
-  detail: (userId: string, lectureId: string) => ['lectures', userId, 'detail', lectureId] as const,
+  detail: (userId: string, lectureId: string) =>
+    ['lectures', userId, 'detail', lectureId] as const,
 };
 
 export function useLectureByIdQuery(lectureId?: string) {
@@ -86,6 +87,7 @@ export function useCreateLectureMutation() {
     onSuccess: () => {
       if (user) {
         void queryClient.invalidateQueries({ queryKey: lectureKeys.all(user.id) });
+        void queryClient.invalidateQueries({ queryKey: ['notifications', user.id] });
       }
     },
   });
@@ -98,18 +100,21 @@ export function useUpdateLectureMutation() {
 
   return useMutation({
     mutationFn: ({
-      lectureId,
+      originalLecture,
       values,
+      scope = 'single',
     }: {
-      lectureId: string;
+      originalLecture: LectureWithSubject;
       values: LectureFormValues;
+      scope?: RecurrenceMutationScope;
     }) => {
       if (!user) throw new Error('يجب تسجيل الدخول أولاً.');
-      return updateSingleLecture(user.id, lectureId, values, timezone);
+      return updateLectureWithScope(user.id, originalLecture, values, timezone, scope);
     },
     onSuccess: () => {
       if (user) {
         void queryClient.invalidateQueries({ queryKey: lectureKeys.all(user.id) });
+        void queryClient.invalidateQueries({ queryKey: ['notifications', user.id] });
       }
     },
   });
@@ -135,9 +140,7 @@ export function useUpdateLectureStatusMutation() {
       if (previousDash) {
         queryClient.setQueryData<LectureWithSubject[]>(
           lectureKeys.dashboard(user.id),
-          previousDash.map((item) =>
-            item.id === lectureId ? { ...item, status } : item,
-          ),
+          previousDash.map((item) => (item.id === lectureId ? { ...item, status } : item)),
         );
       }
 
@@ -168,6 +171,7 @@ export function useUpdateLectureStatusMutation() {
     onSettled: () => {
       if (user) {
         void queryClient.invalidateQueries({ queryKey: lectureKeys.all(user.id) });
+        void queryClient.invalidateQueries({ queryKey: ['notifications', user.id] });
       }
     },
   });
@@ -179,23 +183,19 @@ export function useDeleteLectureMutation() {
 
   return useMutation({
     mutationFn: ({
-      lectureId,
-      recurrenceGroupId,
-      mode,
+      lecture,
+      scope,
     }: {
-      lectureId: string;
-      recurrenceGroupId?: string | null;
-      mode: 'single' | 'series';
+      lecture: Pick<LectureWithSubject, 'id' | 'recurrence_group_id' | 'start_at'>;
+      scope: RecurrenceMutationScope;
     }) => {
       if (!user) throw new Error('يجب تسجيل الدخول أولاً.');
-      if (mode === 'series' && recurrenceGroupId) {
-        return deleteLectureSeries(user.id, recurrenceGroupId);
-      }
-      return deleteSingleLecture(user.id, lectureId);
+      return deleteLectureWithScope(user.id, lecture, scope);
     },
     onSuccess: () => {
       if (user) {
         void queryClient.invalidateQueries({ queryKey: lectureKeys.all(user.id) });
+        void queryClient.invalidateQueries({ queryKey: ['notifications', user.id] });
       }
     },
   });
