@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>تذكير — لا يوجد اتصال بالإنترنت</title>
+    <meta name="theme-color" content="#7657E8" />
+    <style>
+      :root {
+        --bg: #f8f7fc;
+        --surface: #ffffff;
+        --text: #25213a;
+        --muted: #645e7d;
+        --primary: #7657e8;
+        --secondary: #a78bfa;
+        --accent: #ffc83d;
+        --border: rgba(118, 87, 232, 0.14);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171426;
+          --surface: #25213a;
+          --text: #ffffff;
+          --muted: #b7b1d1;
+          --border: rgba(167, 139, 250, 0.2);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(circle at top right, rgba(167, 139, 250, 0.18), transparent 45%),
+          radial-gradient(circle at bottom left, rgba(255, 200, 61, 0.12), transparent 40%),
+          var(--bg);
+        color: var(--text);
+        font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 36px 28px;
+        text-align: center;
+        box-shadow: 0 18px 40px -16px rgba(37, 33, 58, 0.16);
+      }
+
+      .logo {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 20px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(118, 87, 232, 0.1);
+        color: var(--primary);
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 16px;
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      h1 {
+        font-size: 24px;
+        font-weight: 800;
+        margin-bottom: 10px;
+      }
+
+      p {
+        font-size: 15px;
+        line-height: 1.8;
+        color: var(--muted);
+        margin-bottom: 24px;
+      }
+
+      button {
+        width: 100%;
+        border: none;
+        border-radius: 14px;
+        padding: 13px 20px;
+        background: linear-gradient(135deg, #7657e8, #6242db);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 10px 24px -6px rgba(118, 87, 232, 0.45);
+        transition: transform 0.15s ease, opacity 0.15s ease;
+      }
+
+      button:hover {
+        opacity: 0.95;
+        transform: translateY(-1px);
+      }
+
+      .tagline {
+        margin-top: 20px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="logo">
+        <img
+          src="/icons/icon-192x192.png"
+          alt="شعار تذكير"
+          width="80"
+          height="80"
+          style="width: 80px; height: 80px; object-fit: contain;"
+        />
+      </div>
+      <div class="badge"><span class="dot"></span>وضع عدم الاتصال</div>
+      <h1>لا يوجد اتصال بالإنترنت حالياً</h1>
+      <p>
+        يبدو أنك غير متصل بالإنترنت. تحقّق من اتصالك بالشبكة ثم أعد المحاولة للعودة إلى حسابك في تطبيق تذكير.
+      </p>
+      <button type="button" onclick="window.location.reload()">إعادة المحاولة</button>
+      <div class="tagline">تذكير — جدولك.. في موعده</div>
+    </main>
+  </body>
+</html>

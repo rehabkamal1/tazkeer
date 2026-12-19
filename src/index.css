@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-primary: #7251e8;
+    --color-deep-purple: #4930a8;
+    --color-lavender: #b9a5ff;
+    --color-background: #f7f5fc;
+    --color-surface: #ffffff;
+    --color-text: #211b35;
+    --color-accent: #f5c76a;
+  }
+
+  html {
+    font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-dark transition-colors duration-200 dark:bg-dark-bg dark:text-white;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font-family: inherit;
+  }
+}
+
+@layer utilities {
+  .bg-brand-gradient {
+    background: linear-gradient(135deg, #7251e8 0%, #5b3cd1 55%, #4930a8 100%);
+  }
+
+  .bg-soft-hero {
+    background:
+      radial-gradient(circle at 88% 12%, rgba(185, 165, 255, 0.28), transparent 44%),
+      radial-gradient(circle at 12% 85%, rgba(245, 199, 106, 0.18), transparent 38%),
+      radial-gradient(circle at 50% 45%, rgba(114, 81, 232, 0.06), transparent 62%);
+  }
+
+  .dark .bg-soft-hero {
+    background:
+      radial-gradient(circle at 88% 12%, rgba(114, 81, 232, 0.24), transparent 44%),
+      radial-gradient(circle at 12% 85%, rgba(245, 199, 106, 0.1), transparent 38%),
+      radial-gradient(circle at 50% 45%, rgba(185, 165, 255, 0.08), transparent 62%);
+  }
+
+  /* Signature 2026 soft lavender-lilac calendar header inspired by modern productivity workspaces */
+  .calendar-shell-gradient {
+    background: linear-gradient(
+      125deg,
+      rgba(114, 81, 232, 0.92) 0%,
+      rgba(162, 138, 255, 0.88) 46%,
+      rgba(229, 178, 214, 0.86) 100%
+    );
+  }
+
+  .dark .calendar-shell-gradient {
+    background: linear-gradient(
+      125deg,
+      rgba(73, 48, 168, 0.92) 0%,
+      rgba(114, 81, 232, 0.78) 52%,
+      rgba(164, 114, 166, 0.72) 100%
+    );
+  }
+
+  .calendar-inner-canvas {
+    background: linear-gradient(180deg, #fffafd 0%, #f9f6ff 100%);
+  }
+
+  .dark .calendar-inner-canvas {
+    background: linear-gradient(180deg, #171426 0%, #131020 100%);
+  }
+
+  .glass-pill {
+    @apply border border-white/25 bg-white/15 backdrop-blur-md;
+  }
+}
