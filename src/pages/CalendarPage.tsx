@@ -129,9 +129,9 @@ export function CalendarPage() {
   };
 
   return (
-    <div className="grid gap-5 xl:grid-cols-12">
+    <div className="grid min-w-0 gap-5 xl:grid-cols-12">
       {/* Side Rail (Mini Calendar, Subjects Progress, Up Next Card) */}
-      <div className="order-2 xl:order-1 xl:col-span-3">
+      <div className="order-2 min-w-0 xl:order-1 xl:col-span-3">
         <CalendarSideRail
           anchorDateStr={anchorDateStr}
           todayDateStr={todayDateStr}
@@ -147,7 +147,7 @@ export function CalendarPage() {
       </div>
 
       {/* Main Signature Lavender-Glass Calendar Workspace */}
-      <div className="order-1 space-y-4 xl:order-2 xl:col-span-9">
+      <div className="order-1 min-w-0 space-y-4 xl:order-2 xl:col-span-9">
         {isError && (
           <Alert variant="error" title="تعذّر تحميل بيانات التقويم">
             <div className="mt-2 flex items-center gap-3">

@@ -199,11 +199,11 @@ export function LandingPage() {
             </div>
 
             {/* Hero Preview Mock Card */}
-            <div className="lg:col-span-6">
-              <div className="relative mx-auto max-w-lg">
+            <div className="min-w-0 lg:col-span-6">
+              <div className="relative mx-auto max-w-lg overflow-hidden rounded-[2rem] p-1">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-primary/20 via-secondary/15 to-accent/20 blur-2xl"
+                  className="pointer-events-none absolute inset-0 rounded-[2rem] bg-gradient-to-tr from-primary/20 via-secondary/15 to-accent/20 blur-2xl"
                 />
 
                 <Card padding="lg" className="relative overflow-hidden">

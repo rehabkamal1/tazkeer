@@ -102,9 +102,43 @@ export function AdminAuditLogsPage() {
         </Alert>
       )}
 
-      <Card padding="none" className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+      {/* Mobile Cards (< lg) — Zero horizontal scroll */}
+      <div className="space-y-3 lg:hidden">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i} padding="sm">
+              <Skeleton className="h-20 w-full" />
+            </Card>
+          ))
+        ) : items.length === 0 ? (
+          <Card padding="md" className="text-center text-xs text-dark/55 dark:text-white/55">
+            لا توجد سجلات تدقيق مطابقة.
+          </Card>
+        ) : (
+          items.map((log) => (
+            <Card key={log.id} padding="sm" className="space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-extrabold text-dark dark:text-white">
+                    {getAuditActionLabel(log.action)}
+                  </p>
+                  <p className="truncate text-[11px] text-dark/55 dark:text-white/55">
+                    بواسطة: {log.actor_name} • {formatArabicShortDate(log.created_at)}
+                  </p>
+                </div>
+                <Badge variant="neutral">{getTargetTypeLabel(log.target_type)}</Badge>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => setSelectedLog(log)}>
+                عرض التفاصيل
+              </Button>
+            </Card>
+          ))
+        )}
+      </div>
+
+      <Card padding="none" className="hidden overflow-hidden lg:block">
+        <div className="w-full">
+          <table className="w-full table-auto text-right text-xs">
             <thead className="border-b border-primary/10 bg-primary-50/50 text-dark/70 dark:border-white/[0.06] dark:bg-dark-elevated/50 dark:text-white/70">
               <tr>
                 <th className="px-4 py-3.5 font-extrabold">الإجراء</th>

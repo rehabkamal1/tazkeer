@@ -236,8 +236,63 @@ export function AdminNotificationsPage() {
           </Button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+        {/* Mobile Cards (< lg) — Zero horizontal scroll */}
+        <div className="divide-y divide-primary/[0.08] lg:hidden dark:divide-white/[0.06]">
+          {items.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-dark/55 dark:text-white/55">
+              لا توجد مهام إشعارات مطابقة لهذا التصنيف.
+            </p>
+          ) : (
+            items.map((job) => (
+              <div key={job.id} className="space-y-2 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-extrabold text-dark dark:text-white">
+                      {job.lecture_title}
+                    </p>
+                    <p className="truncate text-[11px] text-dark/55 dark:text-white/55">
+                      {job.owner_name} • {formatReminderTypeLabel(job.reminder_type)}
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      job.status === 'sent'
+                        ? 'success'
+                        : job.status === 'pending'
+                          ? 'primary'
+                          : 'neutral'
+                    }
+                  >
+                    {job.status}
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-dark/60 dark:text-white/60">
+                  {formatArabicShortDate(job.scheduled_at)} • {formatArabicTime(job.scheduled_at)}{' '}
+                  ({job.attempts}/{job.max_attempts})
+                </p>
+                {job.error_message && (
+                  <p className="break-words text-[11px] text-rose-600 dark:text-rose-400">
+                    {job.error_message}
+                  </p>
+                )}
+                {job.status === 'failed' && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isLoading={retryMutation.isPending}
+                    onClick={() => void handleRetry(job.id)}
+                    leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                  >
+                    إعادة المحاولة
+                  </Button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden w-full lg:block">
+          <table className="w-full table-auto text-right text-xs">
             <thead className="border-b border-primary/10 bg-primary-50/50 text-dark/70 dark:border-white/[0.06] dark:bg-dark-elevated/50 dark:text-white/70">
               <tr>
                 <th className="px-4 py-3 font-extrabold">المحاضرة والمستخدم</th>

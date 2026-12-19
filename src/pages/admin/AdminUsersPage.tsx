@@ -233,10 +233,107 @@ export function AdminUsersPage() {
         </Alert>
       )}
 
-      {/* Users Data Table */}
-      <Card padding="none" className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+      {/* Mobile Cards (< lg) — Zero horizontal scroll */}
+      <div className="space-y-3 lg:hidden">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i} padding="sm">
+              <Skeleton className="h-24 w-full" />
+            </Card>
+          ))
+        ) : users.length === 0 ? (
+          <Card padding="md" className="text-center text-xs text-dark/55 dark:text-white/55">
+            لا يوجد مستخدمون مطابقون لخيارات البحث الحالية.
+          </Card>
+        ) : (
+          users.map((item) => (
+            <Card key={item.id} padding="sm" className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-dark dark:text-white">
+                    {item.full_name}
+                  </p>
+                  <p className="truncate text-xs text-dark/55 dark:text-white/55" dir="ltr">
+                    {item.email || '—'}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-1">
+                  <Badge variant={getRoleBadgeVariant(item.role)}>
+                    {getRoleLabel(item.role)}
+                  </Badge>
+                  <Badge
+                    variant={item.account_status === 'suspended' ? 'neutral' : 'success'}
+                    className={
+                      item.account_status === 'suspended'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300'
+                        : undefined
+                    }
+                  >
+                    {getAccountStatusLabel(item.account_status)}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-dark/60 dark:text-white/60">
+                <span>التسجيل: {formatArabicDate(item.created_at)}</span>
+                <span>المحاضرات: {item.total_lectures}</span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDetailUserId(item.id)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-primary/15 bg-background px-2.5 py-1.5 text-[11px] font-bold text-dark dark:border-white/10 dark:bg-dark-elevated dark:text-white"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>تفاصيل</span>
+                </button>
+                {isSuperAdmin && item.id !== currentUser?.id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoleUser(item);
+                      setSelectedRole(item.role);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-primary-50 px-2.5 py-1.5 text-[11px] font-bold text-primary dark:bg-primary/20 dark:text-lavender"
+                  >
+                    <UserCog className="h-3.5 w-3.5" />
+                    <span>الدور</span>
+                  </button>
+                )}
+                {canSuspendTarget(item) &&
+                  (item.account_status === 'suspended' ? (
+                    <button
+                      type="button"
+                      onClick={() => setReactivatingUser(item)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      <span>تفعيل</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSuspendingUser(item);
+                        setSuspendReason('');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-600 dark:bg-rose-500/15 dark:text-rose-300"
+                    >
+                      <ShieldBan className="h-3.5 w-3.5" />
+                      <span>إيقاف</span>
+                    </button>
+                  ))}
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Data Table (lg+) */}
+      <Card padding="none" className="hidden overflow-hidden lg:block">
+        <div className="w-full">
+          <table className="w-full table-auto text-right text-xs">
             <thead className="border-b border-primary/10 bg-primary-50/60 text-dark/70 dark:border-white/[0.07] dark:bg-dark-elevated/60 dark:text-white/70">
               <tr>
                 <th className="px-4 py-3.5 font-extrabold">المستخدم</th>

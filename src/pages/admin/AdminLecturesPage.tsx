@@ -169,9 +169,91 @@ export function AdminLecturesPage() {
         </Alert>
       )}
 
-      <Card padding="none" className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+      {/* Mobile Cards (< lg) — Zero horizontal scroll */}
+      <div className="space-y-3 lg:hidden">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i} padding="sm">
+              <Skeleton className="h-24 w-full" />
+            </Card>
+          ))
+        ) : items.length === 0 ? (
+          <Card padding="md" className="text-center text-xs text-dark/55 dark:text-white/55">
+            لا توجد محاضرات مطابقة لخيارات التصفية.
+          </Card>
+        ) : (
+          items.map((lec) => (
+            <Card key={lec.id} padding="sm" className="space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-dark dark:text-white">
+                    {lec.title}
+                  </p>
+                  <p className="truncate text-xs text-dark/55 dark:text-white/55">
+                    {lec.owner_name} • {formatArabicShortDate(lec.start_at)} (
+                    {formatArabicTime(lec.start_at)})
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    lec.status === 'completed'
+                      ? 'success'
+                      : lec.status === 'upcoming'
+                        ? 'primary'
+                        : 'neutral'
+                  }
+                >
+                  {lec.status === 'upcoming'
+                    ? 'قادمة'
+                    : lec.status === 'completed'
+                      ? 'مكتملة'
+                      : 'ملغاة'}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLectureId(lec.id);
+                    setRevealMeetingUrl(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-primary/15 bg-background px-2.5 py-1.5 text-[11px] font-bold dark:border-white/10 dark:bg-dark-elevated"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>فحص</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModeratingLecture(lec);
+                    setNextStatus(lec.status === 'cancelled' ? 'upcoming' : 'cancelled');
+                    setModerationReason('');
+                  }}
+                  className="rounded-lg bg-primary-50 px-2.5 py-1.5 text-[11px] font-bold text-primary dark:bg-primary/20 dark:text-lavender"
+                >
+                  تغيير الحالة
+                </button>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeletingLecture(lec);
+                      setDeleteReason('');
+                    }}
+                    className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-600 dark:bg-rose-500/15 dark:text-rose-300"
+                  >
+                    حذف
+                  </button>
+                )}
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+
+      <Card padding="none" className="hidden overflow-hidden lg:block">
+        <div className="w-full">
+          <table className="w-full table-auto text-right text-xs">
             <thead className="border-b border-primary/10 bg-primary-50/60 text-dark/70 dark:border-white/[0.07] dark:bg-dark-elevated/60 dark:text-white/70">
               <tr>
                 <th className="px-4 py-3.5 font-extrabold">المحاضرة</th>

@@ -4,6 +4,7 @@ import { cn } from '@/utils/cn';
 import { resolveLectureColor } from '@/utils/colors';
 import {
   ARABIC_WEEKDAYS_FULL,
+  ARABIC_WEEKDAYS_SHORT,
   CALENDAR_WEEKDAY_ORDER,
   formatArabicTime,
 } from '@/utils/dateTime';
@@ -40,9 +41,10 @@ export function MonthView({
         {CALENDAR_WEEKDAY_ORDER.map((dayIndex) => (
           <div
             key={dayIndex}
-            className="py-3 text-center text-xs font-extrabold text-dark/75 dark:text-white/80"
+            className="min-w-0 truncate py-2.5 text-center text-[11px] font-extrabold text-dark/75 sm:py-3 sm:text-xs dark:text-white/80"
           >
-            {ARABIC_WEEKDAYS_FULL[dayIndex]}
+            <span className="sm:hidden">{ARABIC_WEEKDAYS_SHORT[dayIndex]}</span>
+            <span className="hidden sm:inline">{ARABIC_WEEKDAYS_FULL[dayIndex]}</span>
           </div>
         ))}
       </div>
@@ -71,7 +73,7 @@ export function MonthView({
                 }
               }}
               className={cn(
-                'group relative min-h-[104px] cursor-pointer border-b border-primary/10 p-1.5 transition-colors hover:bg-primary-50/35 sm:min-h-[128px] sm:p-2 dark:border-dark-border dark:hover:bg-dark-elevated/40',
+                'group relative min-h-[86px] min-w-0 cursor-pointer overflow-hidden border-b border-primary/10 p-1 transition-colors hover:bg-primary-50/35 sm:min-h-[124px] sm:p-2 dark:border-dark-border dark:hover:bg-dark-elevated/40',
                 !isCurrentMonth && 'bg-background/60 opacity-55 dark:bg-dark-bg/40',
                 isToday && 'bg-primary-50/45 dark:bg-primary/10',
               )}
