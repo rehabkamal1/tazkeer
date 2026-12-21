@@ -114,11 +114,11 @@ export function AuthLayout({
                   className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-brand-gradient"
                 />
 
-                <div className="mb-6 space-y-1.5 text-right">
-                  <h1 className="text-2xl font-extrabold tracking-tight text-dark sm:text-[1.7rem] dark:text-white">
+                <div className="mb-5 space-y-1 text-right sm:mb-6 sm:space-y-1.5">
+                  <h1 className="text-xl font-extrabold tracking-tight text-dark sm:text-[1.7rem] dark:text-white">
                     {title}
                   </h1>
-                  <p className="text-sm leading-relaxed text-dark/65 dark:text-white/65">
+                  <p className="text-xs leading-relaxed text-dark/65 sm:text-sm dark:text-white/65">
                     {subtitle}
                   </p>
                 </div>

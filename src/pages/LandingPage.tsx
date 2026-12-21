@@ -235,14 +235,14 @@ export function LandingPage() {
                 <span>جدولك.. في موعده</span>
               </Badge>
 
-              <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-dark sm:text-5xl dark:text-white">
+              <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-dark sm:text-4xl lg:text-5xl dark:text-white">
                 نظّم محاضراتك بذكاء
-                <span className="mt-2 block bg-gradient-to-l from-deep-purple via-primary to-lavender bg-clip-text text-transparent">
+                <span className="mt-1.5 block bg-gradient-to-l from-deep-purple via-primary to-lavender bg-clip-text text-transparent sm:mt-2">
                   وكن دائماً في الموعد
                 </span>
               </h1>
 
-              <p className="mx-auto max-w-xl text-base leading-8 text-dark/70 sm:text-lg lg:mx-0 dark:text-white/70">
+              <p className="mx-auto max-w-xl text-sm leading-7 text-dark/70 sm:text-base sm:leading-8 lg:mx-0 lg:text-lg dark:text-white/70">
                 <strong className="font-extrabold text-dark dark:text-white">تذكير</strong> هو
                 مساعدك الدراسي العربي المتكامل: جدول أسبوعي أنيق، تنظيم بالمواد والألوان،
                 محاضرات متكررة بأوقات مخصصة لكل يوم، كشف فوري للتعارضات، وتنبيهات ذكية تصلك قبل
@@ -450,7 +450,7 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl space-y-3 text-center">
               <Badge variant="primary">مميزات تذكير</Badge>
-              <h2 className="text-2xl font-extrabold text-dark sm:text-3xl dark:text-white">
+              <h2 className="text-xl font-extrabold text-dark sm:text-3xl dark:text-white">
                 كل ما تحتاجه لإدارة جدولك الدراسي باحترافية
               </h2>
               <p className="text-sm leading-relaxed text-dark/65 sm:text-base dark:text-white/65">
@@ -492,7 +492,7 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl space-y-3 text-center">
               <Badge variant="accent">بسيط وسريع</Badge>
-              <h2 className="text-2xl font-extrabold text-dark sm:text-3xl dark:text-white">
+              <h2 className="text-xl font-extrabold text-dark sm:text-3xl dark:text-white">
                 ابدأ تنظيم جدولك في 3 خطوات فقط
               </h2>
               <p className="text-sm leading-relaxed text-dark/65 sm:text-base dark:text-white/65">
@@ -524,7 +524,7 @@ export function LandingPage() {
             {/* Reminders Card */}
             <div className="space-y-4 lg:col-span-6">
               <Badge variant="primary">التذكيرات الذكية</Badge>
-              <h2 className="text-2xl font-extrabold leading-snug text-dark sm:text-3xl dark:text-white">
+              <h2 className="text-xl font-extrabold leading-snug text-dark sm:text-3xl dark:text-white">
                 تذكير دقيق في الوقت الذي تختاره… وعلى كل أجهزتك
               </h2>
               <p className="text-sm leading-relaxed text-dark/65 sm:text-base dark:text-white/65">
@@ -610,7 +610,7 @@ export function LandingPage() {
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl space-y-3 text-center">
               <Badge variant="primary">الأسئلة الشائعة</Badge>
-              <h2 className="text-2xl font-extrabold text-dark sm:text-3xl dark:text-white">
+              <h2 className="text-xl font-extrabold text-dark sm:text-3xl dark:text-white">
                 إجابات سريعة على أكثر ما يهمك
               </h2>
             </div>
@@ -666,7 +666,7 @@ export function LandingPage() {
                   <UserCheck className="h-3.5 w-3.5 text-accent" />
                   <span>للطلاب والمحاضرين</span>
                 </div>
-                <h2 className="text-2xl font-extrabold sm:text-3xl">
+                <h2 className="text-xl font-extrabold sm:text-3xl">
                   جاهز لتنظيم جدولك الدراسي مع تذكير؟
                 </h2>
                 <p className="text-sm leading-relaxed text-white/85 sm:text-base">
