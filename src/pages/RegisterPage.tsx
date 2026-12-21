@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Mail, RefreshCw, User } from 'lucide-react';
+import { CheckCircle2, Mail, RefreshCw, ShieldCheck, User, UserPlus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
@@ -189,13 +189,14 @@ export function RegisterPage() {
   return (
     <AuthLayout
       title="إنشاء حساب جديد"
-      subtitle="انضم إلى تذكير وابدأ بتنظيم محاضراتك في موعدها"
+      subtitle="أنشئ حسابك المجاني وابدأ بتنظيم محاضراتك وتنبيهاتك في موعدها"
+      activeTab="register"
       footer={
         <>
           لديك حساب بالفعل؟{' '}
           <Link
             to="/login"
-            className="font-extrabold text-primary hover:underline dark:text-secondary"
+            className="font-extrabold text-primary hover:underline dark:text-lavender"
           >
             تسجيل الدخول
           </Link>
@@ -252,10 +253,22 @@ export function RegisterPage() {
           fullWidth
           isLoading={isSubmitting}
           loadingText="جاري إنشاء الحساب..."
+          leftIcon={<UserPlus className="h-4 w-4" />}
           className="mt-2"
         >
           إنشاء حساب
         </Button>
+
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2 text-[11px] font-semibold text-dark/55 dark:text-white/55">
+          <span className="inline-flex items-center gap-1">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>مجاني بالكامل</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary dark:text-lavender" />
+            <span>خصوصية وأمان لكل حساب</span>
+          </span>
+        </div>
       </form>
     </AuthLayout>
   );

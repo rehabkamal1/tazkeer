@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LogIn, Mail, RefreshCw } from 'lucide-react';
+import { LockKeyhole, LogIn, Mail, RefreshCw } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
@@ -91,13 +91,14 @@ export function LoginPage() {
   return (
     <AuthLayout
       title="تسجيل الدخول"
-      subtitle="مرحباً بعودتك إلى تذكير — جدولك.. في موعده"
+      subtitle="مرحباً بعودتك إلى تذكير — تابع محاضراتك وتنبيهاتك بسهولة"
+      activeTab="login"
       footer={
         <>
           ليس لديك حساب بعد؟{' '}
           <Link
             to="/register"
-            className="font-extrabold text-primary hover:underline dark:text-secondary"
+            className="font-extrabold text-primary hover:underline dark:text-lavender"
           >
             إنشاء حساب جديد
           </Link>
@@ -186,6 +187,11 @@ export function LoginPage() {
         >
           تسجيل الدخول
         </Button>
+
+        <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-semibold text-dark/50 dark:text-white/50">
+          <LockKeyhole className="h-3.5 w-3.5 text-primary/70 dark:text-lavender/80" />
+          <span>تسجيل دخول آمن ومشفّر مع حماية كاملة لبيانات جدولك</span>
+        </div>
       </form>
     </AuthLayout>
   );
