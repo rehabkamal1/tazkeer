@@ -20,10 +20,13 @@ export interface LectureReminderBadge {
 
 export interface DashboardStatistics {
   todayLectures: LectureWithSubject[];
+  todayCompletedLectures: LectureWithSubject[];
+  todayRemainingLectures: LectureWithSubject[];
   todayCount: number;
   todayCompletedCount: number;
   todayRemainingCount: number;
   upcomingLectures: LectureWithSubject[];
+  completedLectures: LectureWithSubject[];
   recentLectures: LectureWithSubject[];
   nextLecture: LectureWithSubject | null;
   nextScheduledDay: ScheduledDayPreview | null;
@@ -46,19 +49,23 @@ export function computeDashboardStatistics(
     })
     .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
 
-  const todayCompletedCount = todayLectures.filter((lecture) =>
+  const todayCompletedLectures = todayLectures.filter((lecture) =>
     isLectureEffectivelyCompleted(lecture, nowMs),
-  ).length;
+  );
 
-  const todayRemainingCount = Math.max(0, todayLectures.length - todayCompletedCount);
+  const todayRemainingLectures = todayLectures.filter(
+    (lecture) => !isLectureEffectivelyCompleted(lecture, nowMs),
+  );
 
   const upcomingLectures = lectures
     .filter((lecture) => isLectureEffectivelyUpcoming(lecture, nowMs))
     .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
 
-  const completedCount = lectures.filter((lecture) =>
-    isLectureEffectivelyCompleted(lecture, nowMs),
-  ).length;
+  const completedLectures = lectures
+    .filter((lecture) => isLectureEffectivelyCompleted(lecture, nowMs))
+    .sort((a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime());
+
+  const completedCount = completedLectures.length;
 
   const nextLecture =
     upcomingLectures.find((lecture) => new Date(lecture.end_at).getTime() > nowMs) ?? null;
@@ -83,10 +90,13 @@ export function computeDashboardStatistics(
 
   return {
     todayLectures,
+    todayCompletedLectures,
+    todayRemainingLectures,
     todayCount: todayLectures.length,
-    todayCompletedCount,
-    todayRemainingCount,
+    todayCompletedCount: todayCompletedLectures.length,
+    todayRemainingCount: todayRemainingLectures.length,
     upcomingLectures,
+    completedLectures,
     recentLectures,
     nextLecture,
     nextScheduledDay,

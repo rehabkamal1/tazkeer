@@ -245,6 +245,13 @@ describe('الصفحات وحماية المسارات في تذكير (المر
     expect(screen.getByRole('heading', { name: /نور الدين/ })).toBeInTheDocument();
     expect(screen.getAllByText('هندسة البرمجيات المتقدمة').length).toBeGreaterThan(0);
 
+    // Clicking "إجمالي محاضرات اليوم" opens interactive today breakdown modal
+    await user.click(screen.getByRole('button', { name: /إجمالي محاضرات اليوم/ }));
+    expect(
+      await screen.findByRole('heading', { name: /محاضرات اليوم/ }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'إغلاق النافذة' }));
+
     const quickAddBtn = screen.getByRole('button', { name: /إضافة محاضرة سريعة/ });
     expect(quickAddBtn).not.toBeDisabled();
 

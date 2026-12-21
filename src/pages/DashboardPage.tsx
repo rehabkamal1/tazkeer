@@ -21,6 +21,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { WelcomeBanner } from '@/features/dashboard/components/WelcomeBanner';
@@ -47,6 +48,8 @@ import {
 } from '@/utils/dateTime';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 
+type StatModalType = 'today_all' | 'today_completed' | 'today_remaining' | 'all_upcoming' | null;
+
 export function DashboardPage() {
   const { user, profile } = useAuth();
   const { canInstall, promptInstall } = usePwaInstall();
@@ -56,6 +59,7 @@ export function DashboardPage() {
   const [editingLecture, setEditingLecture] = useState<LectureWithSubject | null>(null);
   const [selectedLecture, setSelectedLecture] = useState<LectureWithSubject | null>(null);
   const [deletingLecture, setDeletingLecture] = useState<LectureWithSubject | null>(null);
+  const [activeStatModal, setActiveStatModal] = useState<StatModalType>(null);
 
   const {
     data: lectures = [],
@@ -95,11 +99,60 @@ export function DashboardPage() {
     setIsFormOpen(true);
   };
 
+  const handleOpenLectureFromModal = (lecture: LectureWithSubject) => {
+    setActiveStatModal(null);
+    setSelectedLecture(lecture);
+  };
+
   const nextStatus = stats.nextLecture
     ? getDisplayLectureStatus(stats.nextLecture, nowMs)
     : null;
 
-  const renderTimelineCard = (lecture: LectureWithSubject, showDate = false) => {
+  const statModalConfig = useMemo(() => {
+    if (activeStatModal === 'today_all') {
+      return {
+        title: `محاضرات اليوم (${stats.todayCount})`,
+        subtitle: 'مرتّبة زمنياً حسب ميعاد البدء — اضغط على أي محاضرة لعرض تفاصيلها الكاملة',
+        items: stats.todayLectures,
+        showDate: false,
+        emptyText: 'لا توجد محاضرات مجدولة لليوم.',
+      };
+    }
+    if (activeStatModal === 'today_completed') {
+      return {
+        title: `المحاضرات المكتملة اليوم (${stats.todayCompletedCount})`,
+        subtitle: `أنجزت ${stats.todayCompletedCount} اليوم من إجمالي ${stats.completedCount} محاضرة مكتملة`,
+        items: stats.todayCompletedLectures,
+        showDate: false,
+        emptyText: 'لم تكتمل أي محاضرة اليوم بعد.',
+      };
+    }
+    if (activeStatModal === 'today_remaining') {
+      return {
+        title: `المحاضرات المتبقية اليوم (${stats.todayRemainingCount})`,
+        subtitle: 'مرتّبة من الأقرب للأبعد حسب الميعاد',
+        items: stats.todayRemainingLectures,
+        showDate: false,
+        emptyText: 'أنهيت جميع محاضرات اليوم! 🎉',
+      };
+    }
+    if (activeStatModal === 'all_upcoming') {
+      return {
+        title: `جميع المحاضرات القادمة (${stats.totalUpcomingCount})`,
+        subtitle: 'مرتّبة زمنياً من الأقرب فالأقرب',
+        items: stats.upcomingLectures,
+        showDate: true,
+        emptyText: 'لا توجد محاضرات قادمة مجدولة حالياً.',
+      };
+    }
+    return null;
+  }, [activeStatModal, stats]);
+
+  const renderTimelineCard = (
+    lecture: LectureWithSubject,
+    showDate = false,
+    onCardSelect: (lec: LectureWithSubject) => void = setSelectedLecture,
+  ) => {
     const color = resolveLectureColor(lecture.color, lecture.subject?.color);
     const displayStatus = getDisplayLectureStatus(lecture, nowMs);
     const isCompleted = displayStatus === 'completed';
@@ -110,7 +163,7 @@ export function DashboardPage() {
       <div
         key={lecture.id}
         className={cn(
-          'group relative overflow-hidden rounded-2xl border border-primary/10 bg-surface p-4 transition-all hover:border-primary/25 hover:shadow-soft dark:border-white/[0.07] dark:bg-dark-surface/90',
+          'group relative overflow-hidden rounded-2xl border border-primary/10 bg-surface p-4 transition-all hover:border-primary/30 hover:shadow-soft dark:border-white/[0.07] dark:bg-dark-surface/90',
           isCompleted && 'opacity-70',
           isOngoing && 'border-accent/60 ring-1 ring-accent/35',
         )}
@@ -125,7 +178,7 @@ export function DashboardPage() {
         <div className="flex flex-col gap-3 pr-2.5 sm:flex-row sm:items-center sm:justify-between">
           <button
             type="button"
-            onClick={() => setSelectedLecture(lecture)}
+            onClick={() => onCardSelect(lecture)}
             className="min-w-0 flex-1 space-y-1.5 text-right focus:outline-none"
           >
             {/* Top metadata pills */}
@@ -169,7 +222,7 @@ export function DashboardPage() {
             </div>
 
             {/* Title */}
-            <h4 className="truncate text-base font-extrabold text-dark dark:text-white">
+            <h4 className="truncate text-base font-extrabold text-dark group-hover:text-primary dark:text-white dark:group-hover:text-lavender">
               {lecture.title}
             </h4>
 
@@ -237,7 +290,11 @@ export function DashboardPage() {
         fullName={fullName}
         timezone={timezone}
         todayCount={stats.todayCount}
+        todayLectures={stats.todayLectures}
+        nowMs={nowMs}
         onQuickAdd={openQuickAdd}
+        onSelectLecture={setSelectedLecture}
+        onViewAllToday={() => setActiveStatModal('today_all')}
       />
 
       {isError && (
@@ -251,86 +308,110 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      {/* Today's Summary KPI Strip */}
+      {/* Interactive Today's Summary KPI Strip — Every card opens its full details */}
       {isLoading ? (
         <section
           aria-label="جاري تحميل ملخص اليوم"
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
         >
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i} padding="md" className="space-y-3">
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-8 w-16" />
-              <Skeleton className="h-3 w-32" />
+              <Skeleton className="h-3 w-28" />
             </Card>
           ))}
         </section>
       ) : (
         <section
           aria-label="ملخص جدول اليوم"
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
         >
           {/* Total lectures today */}
-          <Card padding="md" className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-dark/60 dark:text-white/60">
-                إجمالي محاضرات اليوم
-              </p>
-              <p className="text-3xl font-extrabold text-dark dark:text-white">
-                {stats.todayCount}
-              </p>
-              <p className="text-[11px] text-dark/50 dark:text-white/50">
-                إجمالي القادمة: {stats.totalUpcomingCount}
-              </p>
+          <button
+            type="button"
+            onClick={() => setActiveStatModal('today_all')}
+            className="group rounded-3xl border border-primary/10 bg-surface p-4 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-5 dark:border-white/[0.07] dark:bg-dark-surface dark:hover:border-lavender/40"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-semibold text-dark/65 dark:text-white/65">
+                  إجمالي محاضرات اليوم
+                </p>
+                <p className="text-2xl font-extrabold text-dark sm:text-3xl dark:text-white">
+                  {stats.todayCount}
+                </p>
+              </div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary transition-colors group-hover:bg-brand-gradient group-hover:text-white sm:h-12 sm:w-12 dark:bg-dark-elevated dark:text-lavender">
+                <CalendarClock className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+              </div>
             </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-50 text-primary dark:bg-dark-elevated dark:text-lavender">
-              <CalendarClock className="h-6 w-6" aria-hidden="true" />
+            <div className="mt-2.5 flex items-center justify-between gap-1 text-[11px] font-bold text-primary dark:text-lavender">
+              <span>عرض محاضرات اليوم</span>
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
             </div>
-          </Card>
+          </button>
 
           {/* Completed today */}
-          <Card padding="md" className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-dark/60 dark:text-white/60">
-                المكتملة اليوم
-              </p>
-              <p className="text-3xl font-extrabold text-dark dark:text-white">
-                {stats.todayCompletedCount}
-              </p>
-              <p className="text-[11px] text-dark/50 dark:text-white/50">
-                إجمالي المكتملة: {stats.completedCount}
-              </p>
+          <button
+            type="button"
+            onClick={() => setActiveStatModal('today_completed')}
+            className="group rounded-3xl border border-primary/10 bg-surface p-4 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-emerald-400/50 hover:shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:p-5 dark:border-white/[0.07] dark:bg-dark-surface dark:hover:border-emerald-400/40"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-semibold text-dark/65 dark:text-white/65">
+                  المكتملة اليوم
+                </p>
+                <p className="text-2xl font-extrabold text-dark sm:text-3xl dark:text-white">
+                  {stats.todayCompletedCount}
+                </p>
+              </div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 transition-colors group-hover:bg-emerald-600 group-hover:text-white sm:h-12 sm:w-12 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <CheckCircle2 className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+              </div>
             </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+            <div className="mt-2.5 flex items-center justify-between gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <span>إجمالي المكتملة: {stats.completedCount}</span>
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
             </div>
-          </Card>
+          </button>
 
           {/* Remaining today */}
-          <Card padding="md" className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-dark/60 dark:text-white/60">
-                المتبقية اليوم
-              </p>
-              <p className="text-3xl font-extrabold text-dark dark:text-white">
-                {stats.todayRemainingCount}
-              </p>
-              <Link
-                to="/calendar"
-                className="inline-block text-[11px] font-bold text-primary hover:underline dark:text-lavender"
-              >
-                فتح الجدول الأسبوعي
-              </Link>
+          <button
+            type="button"
+            onClick={() => setActiveStatModal('today_remaining')}
+            className="group rounded-3xl border border-primary/10 bg-surface p-4 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-5 dark:border-white/[0.07] dark:bg-dark-surface dark:hover:border-accent/50"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-semibold text-dark/65 dark:text-white/65">
+                  المتبقية اليوم
+                </p>
+                <p className="text-2xl font-extrabold text-dark sm:text-3xl dark:text-white">
+                  {stats.todayRemainingCount}
+                </p>
+              </div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-dark transition-colors group-hover:bg-accent sm:h-12 sm:w-12 dark:bg-accent/15 dark:text-accent">
+                <Clock3 className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+              </div>
             </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-dark dark:bg-accent/15 dark:text-accent">
-              <Clock3 className="h-6 w-6" aria-hidden="true" />
+            <div className="mt-2.5 flex items-center justify-between gap-1 text-[11px] font-bold text-amber-700 dark:text-accent">
+              <span>عرض المتبقية</span>
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
             </div>
-          </Card>
+          </button>
 
-          {/* Next Upcoming Lecture Countdown */}
-          <Card padding="md" className="flex flex-col justify-between gap-2">
+          {/* Next Upcoming Lecture Countdown — Whole Card Clickable */}
+          <button
+            type="button"
+            onClick={() =>
+              stats.nextLecture ? setSelectedLecture(stats.nextLecture) : openQuickAdd()
+            }
+            className="group flex flex-col justify-between gap-2 rounded-3xl border border-primary/10 bg-surface p-4 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-5 dark:border-white/[0.07] dark:bg-dark-surface dark:hover:border-lavender/40"
+          >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-dark/60 dark:text-white/60">
+              <p className="text-xs font-semibold text-dark/65 dark:text-white/65">
                 المحاضرة القادمة
               </p>
               <Timer className="h-4 w-4 text-primary dark:text-lavender" aria-hidden="true" />
@@ -338,58 +419,42 @@ export function DashboardPage() {
 
             {stats.nextLecture ? (
               <div className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setSelectedLecture(stats.nextLecture)}
-                  className="block max-w-full truncate text-right text-sm font-extrabold text-dark hover:text-primary dark:text-white dark:hover:text-lavender"
-                >
+                <p className="truncate text-sm font-extrabold text-dark group-hover:text-primary dark:text-white dark:group-hover:text-lavender">
                   {stats.nextLecture.title}
-                </button>
-                <p className="text-base font-extrabold text-primary dark:text-accent">
+                </p>
+                <p className="text-sm font-extrabold text-primary sm:text-base dark:text-accent">
                   {nextStatus === 'ongoing'
                     ? 'جارية الآن'
                     : formatArabicCountdown(stats.nextLecture.start_at, nowMs)}
                 </p>
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="truncate text-[11px] text-dark/55 dark:text-white/55">
-                    {formatArabicShortDate(stats.nextLecture.start_at, timezone)} •{' '}
+                <div className="flex items-center justify-between gap-1 pt-0.5 text-[11px] font-semibold text-dark/55 dark:text-white/55">
+                  <span className="truncate">
                     {formatArabicTime(stats.nextLecture.start_at, timezone)}
                   </span>
-                  {stats.nextLecture.meeting_url && (
-                    <a
-                      href={stats.nextLecture.meeting_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-primary hover:underline dark:text-lavender"
-                    >
-                      <span>انضم</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-primary dark:text-lavender">
+                    <span>التفاصيل</span>
+                    <ArrowLeft className="h-3 w-3" />
+                  </span>
                 </div>
               </div>
             ) : (
               <div className="space-y-1">
-                <p className="text-sm font-bold text-dark/70 dark:text-white/70">
+                <p className="text-xs font-bold text-dark/70 sm:text-sm dark:text-white/70">
                   لا توجد محاضرات قادمة
                 </p>
-                <button
-                  type="button"
-                  onClick={openQuickAdd}
-                  className="text-xs font-bold text-primary hover:underline dark:text-lavender"
-                >
+                <span className="inline-block text-[11px] font-bold text-primary dark:text-lavender">
                   + جدولة محاضرة الآن
-                </button>
+                </span>
               </div>
             )}
-          </Card>
+          </button>
         </section>
       )}
 
-      {/* Main Agenda Area: Today's Schedule + Upcoming Chronological Timeline */}
+      {/* Main Agenda Area: Today's Schedule (Sorted by Time) + Upcoming Chronological Timeline */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Today's Agenda */}
-        <Card padding="lg" className="lg:col-span-7 space-y-5">
+        <Card padding="lg" className="space-y-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary-50 text-primary dark:bg-dark-elevated dark:text-lavender">
@@ -397,11 +462,11 @@ export function DashboardPage() {
               </div>
               <div>
                 <h3 className="text-base font-extrabold text-dark dark:text-white">
-                  أجندة اليوم
+                  أجندة اليوم (مرتّبة حسب الميعاد)
                 </h3>
                 <p className="text-xs text-dark/55 dark:text-white/55">
                   {stats.todayCount > 0
-                    ? `${stats.todayRemainingCount} متبقية من أصل ${stats.todayCount}`
+                    ? `${stats.todayRemainingCount} متبقية من أصل ${stats.todayCount} • اضغط على أي محاضرة للتفاصيل`
                     : 'جدولك اليومي بالترتيب الزمني'}
                 </p>
               </div>
@@ -483,7 +548,7 @@ export function DashboardPage() {
         </Card>
 
         {/* Upcoming Chronological Timeline */}
-        <Card padding="lg" className="lg:col-span-5 space-y-5">
+        <Card padding="lg" className="space-y-5 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent-soft text-dark dark:bg-accent/15 dark:text-accent">
@@ -499,13 +564,24 @@ export function DashboardPage() {
               </div>
             </div>
 
-            <Link
-              to="/lectures"
-              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline dark:text-lavender"
-            >
-              <span>كل المواد</span>
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </Link>
+            {stats.totalUpcomingCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setActiveStatModal('all_upcoming')}
+                className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline dark:text-lavender"
+              >
+                <span>عرض الكل ({stats.totalUpcomingCount})</span>
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <Link
+                to="/lectures"
+                className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline dark:text-lavender"
+              >
+                <span>كل المواد</span>
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
 
           {isLoading ? (
@@ -574,6 +650,53 @@ export function DashboardPage() {
           </Button>
         </Card>
       )}
+
+      {/* Interactive Stat Breakdown Modal (Opens when clicking ANY KPI card) */}
+      <Modal
+        isOpen={Boolean(statModalConfig)}
+        onClose={() => setActiveStatModal(null)}
+        title={statModalConfig?.title ?? ''}
+        subtitle={statModalConfig?.subtitle}
+        size="lg"
+      >
+        {statModalConfig && (
+          <div className="space-y-4">
+            {statModalConfig.items.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-primary/20 bg-background/70 px-5 py-10 text-center dark:border-white/10 dark:bg-dark-bg/50">
+                <CalendarClock className="mx-auto mb-2.5 h-8 w-8 text-primary/70 dark:text-lavender" />
+                <p className="text-sm font-extrabold text-dark dark:text-white">
+                  {statModalConfig.emptyText}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setActiveStatModal(null);
+                      openQuickAdd();
+                    }}
+                    leftIcon={<Plus className="h-4 w-4" />}
+                  >
+                    إضافة محاضرة جديدة
+                  </Button>
+                  <Link to="/lectures" onClick={() => setActiveStatModal(null)}>
+                    <Button type="button" variant="outline" size="sm">
+                      عرض كل المحاضرات
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="max-h-[60vh] space-y-2.5 overflow-y-auto pl-1">
+                {statModalConfig.items.map((lec) =>
+                  renderTimelineCard(lec, statModalConfig.showDate, handleOpenLectureFromModal),
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* Modals */}
       <LectureFormModal
