@@ -248,7 +248,7 @@ describe('الصفحات وحماية المسارات في تذكير (المر
     // Clicking "إجمالي محاضرات اليوم" opens interactive today breakdown modal
     await user.click(screen.getByRole('button', { name: /إجمالي محاضرات اليوم/ }));
     expect(
-      await screen.findByRole('heading', { name: /محاضرات اليوم/ }),
+      await screen.findByRole('heading', { name: /^محاضرات اليوم/ }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'إغلاق النافذة' }));
 
