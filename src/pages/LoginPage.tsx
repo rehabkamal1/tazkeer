@@ -10,6 +10,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { loginSchema, type LoginFormValues } from '@/features/auth/schemas/authSchemas';
 import {
+  fetchUserRole,
   resendVerificationEmail,
   signInWithEmail,
 } from '@/features/auth/services/authService';
@@ -33,7 +34,7 @@ export function LoginPage() {
   const [isResending, setIsResending] = useState(false);
 
   const locationState = (location.state as LocationState | null) ?? null;
-  const redirectTarget = locationState?.from?.pathname || '/dashboard';
+  const requestedRedirect = locationState?.from?.pathname;
 
   const {
     register,
@@ -55,13 +56,20 @@ export function LoginPage() {
     clearSessionExpiredMessage();
 
     try {
-      await signInWithEmail({
+      const authData = await signInWithEmail({
         email: values.email,
         password: values.password,
         rememberMe: values.rememberMe,
       });
 
-      navigate(redirectTarget, { replace: true });
+      if (requestedRedirect) {
+        navigate(requestedRedirect, { replace: true });
+        return;
+      }
+
+      const role = authData.user ? await fetchUserRole(authData.user.id) : 'user';
+      const destination = role === 'admin' || role === 'super_admin' ? '/admin' : '/dashboard';
+      navigate(destination, { replace: true });
     } catch (error) {
       const message = getArabicAuthError(error);
       setServerError(message);

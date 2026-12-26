@@ -89,9 +89,10 @@ const FAQ_ITEMS = [
 ];
 
 export function LandingPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
   const { canInstall, promptInstall } = usePwaInstall();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const authenticatedHome = isAdmin ? '/admin' : '/dashboard';
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background text-dark dark:bg-dark-bg dark:text-white">
@@ -107,9 +108,9 @@ export function LandingPage() {
             <ThemeToggle />
 
             {isAuthenticated ? (
-              <Link to="/dashboard">
+              <Link to={authenticatedHome}>
                 <Button variant="primary" size="sm" rightIcon={<ArrowLeft className="h-4 w-4" />}>
-                  لوحة التحكم
+                  {isAdmin ? 'لوحة الإدارة' : 'لوحة التحكم'}
                 </Button>
               </Link>
             ) : (
@@ -155,14 +156,14 @@ export function LandingPage() {
 
               <div className="flex flex-col items-center justify-center gap-2.5 pt-1 sm:flex-row lg:justify-start">
                 {isAuthenticated ? (
-                  <Link to="/dashboard" className="w-full sm:w-auto">
+                  <Link to={authenticatedHome} className="w-full sm:w-auto">
                     <Button
                       variant="primary"
                       size="lg"
                       fullWidth
                       rightIcon={<ArrowLeft className="h-4 w-4" />}
                     >
-                      افتح جدولي
+                      {isAdmin ? 'الانتقال إلى لوحة الإدارة' : 'افتح جدولي'}
                     </Button>
                   </Link>
                 ) : (

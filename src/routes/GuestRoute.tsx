@@ -3,14 +3,14 @@ import { FullPageLoader } from '@/components/ui/Spinner';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 
 export function GuestRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isAdmin, isLoading, isProfileLoading } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && isProfileLoading)) {
     return <FullPageLoader message="جاري تحميل تذكير..." />;
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={isAdmin ? '/admin' : '/dashboard'} replace />;
   }
 
   return <Outlet />;

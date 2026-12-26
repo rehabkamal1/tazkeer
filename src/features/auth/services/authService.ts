@@ -2,6 +2,7 @@ import { assertSupabaseConfigured, supabase } from '@/lib/supabase/client';
 import { setRememberSessionPreference } from '@/lib/supabase/storage';
 import { ensureUserProfile } from '@/features/profile/services/profileService';
 import type { SignInPayload, SignUpPayload, SignUpResult } from '@/types/auth';
+import type { UserRole } from '@/types/database';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 
 function getAppOrigin(): string {
@@ -87,6 +88,24 @@ export async function signInWithEmail(payload: SignInPayload) {
   }
 
   return data;
+}
+
+export async function fetchUserRole(userId: string): Promise<UserRole> {
+  try {
+    const { data, error } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error || !data) return 'user';
+    if (data.role === 'super_admin' || data.role === 'admin') {
+      return data.role;
+    }
+    return 'user';
+  } catch {
+    return 'user';
+  }
 }
 
 export async function resendVerificationEmail(email: string): Promise<void> {
