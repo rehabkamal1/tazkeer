@@ -39,6 +39,22 @@ export type RecurrenceRule = {
   version: 1 | 2;
 };
 
+export type AlarmSoundId =
+  | 'classic_bell'
+  | 'royal_chime'
+  | 'urgent_pulse'
+  | 'soft_radar'
+  | 'digital_beep';
+
+export type AlarmState =
+  | 'scheduled'
+  | 'ringing'
+  | 'snoozed'
+  | 'dismissed'
+  | 'opened'
+  | 'completed'
+  | 'cancelled';
+
 /**
  * Documented JSON structure stored in `public.lectures.reminder_overrides`.
  */
@@ -46,6 +62,8 @@ export type LectureReminderOverrides = {
   use_defaults: boolean;
   enabled: boolean;
   offsets_minutes: number[]; // e.g. [-60, -30, -10, 0, 10]
+  alarm_enabled?: boolean;
+  alarm_sound_enabled?: boolean;
 };
 
 export type UserRole = 'user' | 'admin' | 'super_admin';
@@ -238,6 +256,14 @@ export type UserNotificationSettings = {
   reminder_after_start: boolean;
   custom_reminder_minutes: number[];
   timezone: string;
+  alarm_mode_enabled?: boolean;
+  alarm_sound?: AlarmSoundId;
+  alarm_volume?: number;
+  alarm_snooze_minutes?: 5 | 10 | 15;
+  alarm_max_repeats?: number;
+  alarm_vibration_enabled?: boolean;
+  alarm_lead_minutes?: 0 | 5 | 10 | 15 | 30 | 60;
+  alarm_recurring_enabled?: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -253,6 +279,48 @@ export type UserNotificationSettingsInsert = {
   reminder_after_start?: boolean;
   custom_reminder_minutes?: number[];
   timezone?: string;
+  alarm_mode_enabled?: boolean;
+  alarm_sound?: AlarmSoundId;
+  alarm_volume?: number;
+  alarm_snooze_minutes?: 5 | 10 | 15;
+  alarm_max_repeats?: number;
+  alarm_vibration_enabled?: boolean;
+  alarm_lead_minutes?: 0 | 5 | 10 | 15 | 30 | 60;
+  alarm_recurring_enabled?: boolean;
+};
+
+export type AlarmEvent = {
+  id: string;
+  user_id: string;
+  lecture_id: string;
+  job_id: string | null;
+  state: AlarmState;
+  trigger_at: string;
+  snooze_until: string | null;
+  snooze_count: number;
+  acknowledged_at: string | null;
+  opened_at: string | null;
+  sound_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AlarmEventInsert = {
+  id?: string;
+  user_id: string;
+  lecture_id: string;
+  job_id?: string | null;
+  state?: AlarmState;
+  trigger_at: string;
+  snooze_until?: string | null;
+  snooze_count?: number;
+  acknowledged_at?: string | null;
+  opened_at?: string | null;
+  sound_enabled?: boolean;
+};
+
+export type AlarmEventUpdate = Partial<Omit<AlarmEventInsert, 'id' | 'user_id' | 'lecture_id'>> & {
+  updated_at?: string;
 };
 
 export type UserNotificationSettingsUpdate = Partial<
@@ -372,6 +440,12 @@ export type Database = {
         };
         Relationships: [];
       };
+      alarm_events: {
+        Row: AlarmEvent;
+        Insert: AlarmEventInsert;
+        Update: AlarmEventUpdate;
+        Relationships: [];
+      };
       user_roles: {
         Row: UserRoleRow;
         Insert: never;
@@ -401,6 +475,13 @@ export type Database = {
           p_snooze_minutes?: number;
         };
         Returns: NotificationJob;
+      };
+      acknowledge_lecture_alarm: {
+        Args: {
+          p_lecture_id: string;
+          p_action: 'ringing' | 'dismissed' | 'opened';
+        };
+        Returns: AlarmEvent;
       };
       get_public_platform_status: {
         Args: Record<string, never>;

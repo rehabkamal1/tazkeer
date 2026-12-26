@@ -1,6 +1,8 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { GlobalAlarmWatcher } from '@/features/alarm/components/GlobalAlarmWatcher';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
+import { AlarmPage } from '@/pages/AlarmPage';
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage';
 import { CalendarPage } from '@/pages/CalendarPage';
 import { DashboardPage } from '@/pages/DashboardPage';
@@ -44,6 +46,9 @@ export function AppRoutes() {
 
       {/* Protected User Routes */}
       <Route element={<ProtectedRoute />}>
+        {/* Dedicated Full-Screen Incoming-Call Alarm Screen (outside DashboardLayout) */}
+        <Route path="/alarm/:lectureId" element={<AlarmPage />} />
+
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/lectures" element={<LecturesPage />} />
@@ -78,6 +83,7 @@ export function AppRoutes() {
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <GlobalAlarmWatcher />
       <AppRoutes />
     </BrowserRouter>
   );

@@ -63,6 +63,9 @@ interface TazkeerPushPayload {
     meetingUrl?: string | null;
     reminderType?: string;
     jobId?: string;
+    alarmMode?: boolean;
+    snoozeMinutes?: number;
+    subjectName?: string | null;
   };
   actions?: Array<{ action: string; title: string }>;
 }
@@ -96,8 +99,13 @@ self.addEventListener('push', (event: PushEvent) => {
   }
 
   const title = payload.title || 'تذكير — جدولك.. في موعده';
+  const isAlarmPush = Boolean(
+    payload.data?.alarmMode || payload.data?.reminderType === 'at_start',
+  );
   const options: NotificationOptions & {
     actions?: Array<{ action: string; title: string }>;
+    renotify?: boolean;
+    vibrate?: number[];
   } = {
     body: payload.body || 'حان وقت مراجعة جدول محاضراتك.',
     icon: payload.icon || '/icons/icon-192x192.png',
@@ -105,7 +113,9 @@ self.addEventListener('push', (event: PushEvent) => {
     dir: 'rtl',
     lang: 'ar',
     tag: payload.tag || 'tazkeer-reminder',
-    requireInteraction: payload.data?.reminderType === 'at_start',
+    requireInteraction: isAlarmPush,
+    renotify: isAlarmPush,
+    ...(isAlarmPush ? { vibrate: [400, 180, 400, 180, 500] } : {}),
     data: payload.data || { url: '/notifications' },
     ...(payload.actions && payload.actions.length > 0 ? { actions: payload.actions } : {}),
   };
@@ -144,7 +154,7 @@ async function openOrFocusAppPath(targetPath: string): Promise<void> {
   await self.clients.openWindow(absoluteUrl);
 }
 
-// Handle notification click and action buttons (Join / Snooze / Dismiss / Open lecture)
+// Handle notification click and action buttons (Open Alarm / Join / Snooze / Dismiss)
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   const notification = event.notification;
   const action = event.action;
@@ -162,14 +172,32 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
   }
 
   if (action === 'snooze' && data.lectureId) {
+    const snoozeMins = data.snoozeMinutes ?? 5;
+    const snoozePath = data.alarmMode
+      ? `/alarm/${data.lectureId}?action=snooze&minutes=${snoozeMins}&from=push`
+      : `/lectures/${data.lectureId}?action=snooze&from=push`;
+    event.waitUntil(openOrFocusAppPath(snoozePath));
+    return;
+  }
+
+  if (action === 'open_alarm' && data.lectureId) {
     event.waitUntil(
-      openOrFocusAppPath(`/lectures/${data.lectureId}?action=snooze&from=push`),
+      openOrFocusAppPath(
+        `/alarm/${data.lectureId}?from=push&reminder=${encodeURIComponent(
+          data.reminderType || 'alarm',
+        )}`,
+      ),
     );
     return;
   }
 
   const targetUrl =
-    data.url || (data.lectureId ? `/lectures/${data.lectureId}` : '/notifications');
+    data.url ||
+    (data.lectureId
+      ? data.alarmMode
+        ? `/alarm/${data.lectureId}?from=push`
+        : `/lectures/${data.lectureId}`
+      : '/notifications');
 
   event.waitUntil(openOrFocusAppPath(targetUrl));
 });

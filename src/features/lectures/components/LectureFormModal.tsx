@@ -174,6 +174,8 @@ export function LectureFormModal({
         reminderOffsets: editingLecture.reminder_overrides?.offsets_minutes ?? [
           -60, -30, -10, 0,
         ],
+        alarmEnabled: editingLecture.reminder_overrides?.alarm_enabled ?? true,
+        alarmSoundEnabled: editingLecture.reminder_overrides?.alarm_sound_enabled ?? true,
       };
     }
 
@@ -202,6 +204,8 @@ export function LectureFormModal({
       reminderUseDefaults: true,
       reminderEnabled: true,
       reminderOffsets: [-60, -30, -10, 0],
+      alarmEnabled: true,
+      alarmSoundEnabled: true,
     };
   }, [editingLecture, prefill, subjects, timezone]);
 
@@ -1023,6 +1027,28 @@ export function LectureFormModal({
               />
               <span>استخدام إعداداتي الافتراضية</span>
             </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 border-t border-primary/10 pt-2.5 text-xs font-semibold text-dark/80 dark:border-white/[0.07] dark:text-white/80">
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded accent-primary"
+                {...register('alarmEnabled')}
+              />
+              <span>تفعيل شاشة المنبّه لهذه المحاضرة</span>
+            </label>
+
+            {watch('alarmEnabled') && (
+              <label className="inline-flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded accent-primary"
+                  {...register('alarmSoundEnabled')}
+                />
+                <span>تشغيل صوت المنبّه</span>
+              </label>
+            )}
           </div>
 
           {!watch('reminderUseDefaults') && (

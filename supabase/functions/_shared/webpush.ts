@@ -21,6 +21,9 @@ export interface PushPayload {
     meetingUrl?: string | null;
     reminderType: string;
     jobId?: string;
+    alarmMode?: boolean;
+    snoozeMinutes?: number;
+    subjectName?: string | null;
   };
   actions?: Array<{ action: string; title: string }>;
 }

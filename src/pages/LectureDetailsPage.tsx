@@ -250,15 +250,27 @@ export function LectureDetailsPage() {
           )}
 
           {lecture.status === 'upcoming' && (
-            <Button
-              type="button"
-              variant="secondary"
-              isLoading={snoozeMutation.isPending}
-              onClick={() => void handleSnooze(10)}
-              leftIcon={<AlarmClock className="h-4 w-4" />}
-            >
-              تأجيل التذكير 10 دقائق
-            </Button>
+            <>
+              <Link to={`/alarm/${lecture.id}`}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  leftIcon={<Bell className="h-4 w-4" />}
+                >
+                  فتح شاشة المنبّه
+                </Button>
+              </Link>
+
+              <Button
+                type="button"
+                variant="secondary"
+                isLoading={snoozeMutation.isPending}
+                onClick={() => void handleSnooze(10)}
+                leftIcon={<AlarmClock className="h-4 w-4" />}
+              >
+                تأجيل التذكير 10 دقائق
+              </Button>
+            </>
           )}
 
           <Button

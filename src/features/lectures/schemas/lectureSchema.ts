@@ -68,6 +68,8 @@ export const lectureFormSchema = z
     reminderOffsets: z
       .array(z.number().int().min(-1440).max(60))
       .default([-60, -30, -10, 0]),
+    alarmEnabled: z.boolean().default(true),
+    alarmSoundEnabled: z.boolean().default(true),
   })
   .superRefine((data, ctx) => {
     if (timeRegex.test(data.startTime) && timeRegex.test(data.endTime)) {

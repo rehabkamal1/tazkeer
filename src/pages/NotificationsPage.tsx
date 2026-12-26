@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Bell, SlidersHorizontal, Smartphone } from 'lucide-react';
+import { AlarmClock, Bell, SlidersHorizontal, Smartphone } from 'lucide-react';
+import { AlarmSettingsPanel } from '@/features/alarm/components/AlarmSettingsPanel';
 import { DevicePushPanel } from '@/features/notifications/components/DevicePushPanel';
 import { NotificationHistoryPanel } from '@/features/notifications/components/NotificationHistoryPanel';
 import { ReminderSettingsPanel } from '@/features/notifications/components/ReminderSettingsPanel';
 import { useUnreadNotificationsCount } from '@/features/notifications/hooks/useNotifications';
 import { cn } from '@/utils/cn';
 
-type TabId = 'center' | 'settings' | 'devices';
+type TabId = 'center' | 'alarm' | 'settings' | 'devices';
 
 export function NotificationsPage() {
   const unreadCount = useUnreadNotificationsCount();
@@ -14,6 +15,7 @@ export function NotificationsPage() {
 
   const tabs: { id: TabId; label: string; icon: typeof Bell; count?: number }[] = [
     { id: 'center', label: 'مركز الإشعارات', icon: Bell, count: unreadCount },
+    { id: 'alarm', label: 'إعدادات المنبّه', icon: AlarmClock },
     { id: 'settings', label: 'إعدادات التذكيرات', icon: SlidersHorizontal },
     { id: 'devices', label: 'الأجهزة و Web Push', icon: Smartphone },
   ];
@@ -80,6 +82,12 @@ export function NotificationsPage() {
           <div className="xl:col-span-5">
             <DevicePushPanel />
           </div>
+        </div>
+      )}
+
+      {activeTab === 'alarm' && (
+        <div className="mx-auto max-w-3xl">
+          <AlarmSettingsPanel />
         </div>
       )}
 

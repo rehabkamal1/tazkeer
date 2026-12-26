@@ -21,16 +21,21 @@ interface NotificationJobRow {
 interface LectureRow {
   id: string;
   user_id: string;
+  subject_id: string | null;
   title: string;
   start_at: string;
   end_at: string;
   meeting_url: string | null;
   status: string;
+  recurrence_group_id: string | null;
   reminder_overrides: {
     use_defaults?: boolean;
     enabled?: boolean;
     offsets_minutes?: number[];
+    alarm_enabled?: boolean;
+    alarm_sound_enabled?: boolean;
   } | null;
+  subject?: { name: string } | null;
 }
 
 interface SettingsRow {
@@ -42,6 +47,9 @@ interface SettingsRow {
   reminder_after_start: boolean;
   custom_reminder_minutes: number[] | null;
   timezone: string;
+  alarm_mode_enabled?: boolean;
+  alarm_snooze_minutes?: number;
+  alarm_recurring_enabled?: boolean;
 }
 
 function isReminderStillEnabled(
@@ -137,7 +145,9 @@ Deno.serve(async (req: Request) => {
       // 2. Validate lecture exists and is still upcoming
       const { data: lecture } = await supabaseAdmin
         .from('lectures')
-        .select('id, user_id, title, start_at, end_at, meeting_url, status, reminder_overrides')
+        .select(
+          'id, user_id, subject_id, title, start_at, end_at, meeting_url, status, recurrence_group_id, reminder_overrides, subject:subjects(name)',
+        )
         .eq('id', job.lecture_id)
         .maybeSingle<LectureRow>();
 
@@ -150,12 +160,10 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      // 3. Re-check user's notification settings
+      // 3. Re-check user's notification & alarm settings
       const { data: settings } = await supabaseAdmin
         .from('user_notification_settings')
-        .select(
-          'notifications_enabled, reminder_60_minutes, reminder_30_minutes, reminder_10_minutes, reminder_at_start, reminder_after_start, custom_reminder_minutes, timezone',
-        )
+        .select('*')
         .eq('user_id', job.user_id)
         .maybeSingle<SettingsRow>();
 
@@ -169,12 +177,21 @@ Deno.serve(async (req: Request) => {
       }
 
       const timezone = settings?.timezone || 'Africa/Cairo';
-      const { title, body } = buildArabicReminderCopy(
+      const subjectName = lecture.subject?.name ?? null;
+      const snoozeMinutes = settings?.alarm_snooze_minutes ?? 5;
+      const isAlarmMode =
+        (settings?.alarm_mode_enabled ?? true) &&
+        lecture.reminder_overrides?.alarm_enabled !== false &&
+        !(lecture.recurrence_group_id && settings?.alarm_recurring_enabled === false);
+
+      const copy = buildArabicReminderCopy(
         lecture.title,
         lecture.start_at,
         job.reminder_type,
         timezone,
       );
+      const title = isAlarmMode ? `⏰ ${copy.title}` : copy.title;
+      const body = subjectName ? `المادة: ${subjectName} • ${copy.body}` : copy.body;
 
       // 4. Load active push subscriptions for the user
       const { data: subscriptions } = await supabaseAdmin
@@ -186,11 +203,17 @@ Deno.serve(async (req: Request) => {
       const activeSubs = (subscriptions ?? []) as StoredPushSubscription[];
 
       const actions: Array<{ action: string; title: string }> = [];
-      if (lecture.meeting_url) {
-        actions.push({ action: 'join', title: 'انضم للمحاضرة' });
+      if (isAlarmMode) {
+        actions.push({ action: 'open_alarm', title: 'فتح المنبّه' });
       }
-      actions.push({ action: 'snooze', title: 'تأجيل 10 دقائق' });
-      actions.push({ action: 'dismiss', title: 'تجاهل' });
+      if (lecture.meeting_url) {
+        actions.push({ action: 'join', title: 'دخول المحاضرة' });
+      }
+      actions.push({ action: 'snooze', title: `غفوة ${snoozeMinutes} د` });
+
+      const targetUrl = isAlarmMode
+        ? `/alarm/${lecture.id}?from=push&reminder=${encodeURIComponent(job.reminder_type)}`
+        : `/lectures/${lecture.id}`;
 
       const payload: PushPayload = {
         title,
@@ -200,12 +223,15 @@ Deno.serve(async (req: Request) => {
         tag: `tazkeer-${lecture.id}-${job.reminder_type}`,
         data: {
           lectureId: lecture.id,
-          url: `/lectures/${lecture.id}`,
+          url: targetUrl,
           meetingUrl: lecture.meeting_url,
           reminderType: job.reminder_type,
           jobId: job.id,
+          alarmMode: isAlarmMode,
+          snoozeMinutes,
+          subjectName,
         },
-        actions: actions.slice(0, 2), // Most browsers render up to 2 actions reliably
+        actions: actions.slice(0, 3),
       };
 
       let deliveredCount = 0;
@@ -247,9 +273,27 @@ Deno.serve(async (req: Request) => {
           title,
           body,
           reminder_type: job.reminder_type,
-          action_url: `/lectures/${lecture.id}`,
+          action_url: targetUrl,
           meeting_url: lecture.meeting_url,
         });
+
+        // Update persisted alarm lifecycle state to ringing when alarm mode is active
+        if (isAlarmMode) {
+          try {
+            await supabaseAdmin.from('alarm_events').upsert(
+              {
+                user_id: job.user_id,
+                lecture_id: lecture.id,
+                job_id: job.id,
+                state: 'ringing',
+                trigger_at: job.scheduled_at,
+              },
+              { onConflict: 'lecture_id' },
+            );
+          } catch {
+            // Gracefully ignore if migration 7 (alarm_events) has not been applied yet
+          }
+        }
 
         await supabaseAdmin
           .from('notification_jobs')

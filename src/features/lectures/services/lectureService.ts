@@ -175,13 +175,20 @@ function generateUuid(): string {
 }
 
 function buildReminderOverrides(values: LectureFormValues) {
-  return values.reminderUseDefaults
-    ? null
-    : {
-        use_defaults: false,
-        enabled: values.reminderEnabled,
-        offsets_minutes: Array.from(new Set(values.reminderOffsets)).sort((a, b) => a - b),
-      };
+  const hasAlarmOverride =
+    values.alarmEnabled === false || values.alarmSoundEnabled === false;
+
+  if (values.reminderUseDefaults && !hasAlarmOverride) {
+    return null;
+  }
+
+  return {
+    use_defaults: values.reminderUseDefaults,
+    enabled: values.reminderUseDefaults ? true : values.reminderEnabled,
+    offsets_minutes: Array.from(new Set(values.reminderOffsets)).sort((a, b) => a - b),
+    alarm_enabled: values.alarmEnabled,
+    alarm_sound_enabled: values.alarmSoundEnabled,
+  };
 }
 
 function toNumericWeekdaySlots(
